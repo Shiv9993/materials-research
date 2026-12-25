@@ -68,7 +68,7 @@ def test_search_improves_on_a_toy_problem():
     assert len(a.x) == 200 and len(a.seen) == 200 and g[-1] > g[9]
 
 
-def test_quarter_specimen_estimates_the_stiffness():
+def test_eighth_of_the_specimen_estimates_the_stiffness():
     from matengine.composites.stiffness import fast_modulus
     x = designs.expand(designs.random_designs(30, np.random.default_rng(2)))
     error = np.log(fast_modulus(x) / youngs_modulus(x))
@@ -86,17 +86,17 @@ def test_growth_equals_the_change_in_hypervolume():
         assert growth(new[:, 0], new[:, 1], front) == pytest.approx(direct, abs=1e-12)
 
 
-def test_model_matches_a_textbook_gaussian_process():
-    from matengine.composites.planner import BLUR, Model
+@pytest.mark.parametrize("kind", ["of_ratio", "of_toughness"])
+def test_model_matches_a_textbook_gaussian_process(kind):
+    from matengine.composites import planner
     rng = np.random.default_rng(5)
     x = designs.random_designs(60, rng)
     s = np.c_[designs.fraction(x), rng.random((60, 2))]
     y = 0.2 * np.sin(3 * s[:, 1]) + 0.1 * x[:, 5]
-    m = Model.of_ratio(settings=1, keep=1).fit(x[:40], s[:40], y[:40])
-    size0, reach0, size1, reach1, noise = m.setting[0]
-    a, b = (s - s[:40].mean(0)) / s[:40].std(0), x @ BLUR
-    square = lambda p, q: ((p[:, None] - q[None]) ** 2).sum(-1)
-    k = size0 ** 2 * np.exp(-square(a, a) / 2 / reach0 ** 2) + size1 ** 2 * np.exp(-square(b, b) / 2 / reach1 ** 2)
+    m = getattr(planner.Model, kind)(keep=1).fit(x[:40], s[:40], y[:40])
+    best, noise = m.best[0], m.best[0][-1]
+    inputs = [(s - s[:40].mean(0)) / s[:40].std(0), x @ planner.BLURRED, x * np.sqrt(designs.SIZE / 400)]
+    k = sum(size ** 2 * np.exp(-((z[:, None] - z[None]) ** 2).sum(-1) / 2 / reach ** 2) for z, size, reach in zip(inputs, best[:-1:2], best[1::2]))
     inv = np.linalg.inv(k[:40, :40] + noise ** 2 * np.eye(40))
     offset = inv.sum(0) @ y[:40] / inv.sum()
     cross = k[40:, :40]
@@ -109,9 +109,9 @@ def test_model_matches_a_textbook_gaussian_process():
 
 
 def test_blur_keeps_the_mean_and_respects_symmetry():
-    from matengine.composites.planner import BLUR
+    from matengine.composites.planner import BLURRED
     x = designs.random_designs(5, np.random.default_rng(3))
-    blurred = x @ BLUR / np.sqrt(designs.SIZE / 400)
+    blurred = x @ BLURRED / np.sqrt(designs.SIZE / 400)
     pattern = designs.expand(x).astype(float)
     kernel = np.exp(-np.minimum(np.arange(20), 20 - np.arange(20)) ** 2 / 2.0)
     kernel = np.outer(kernel, kernel) / kernel.sum() ** 2
@@ -119,13 +119,23 @@ def test_blur_keeps_the_mean_and_respects_symmetry():
     assert blurred[:, designs.ORBIT] == pytest.approx(direct, abs=2e-3)
 
 
+def test_redrawn_rectangles():
+    from matengine.composites.planner import redraw
+    rng = np.random.default_rng(8)
+    parent = designs.random_designs(1, rng)
+    x = redraw(parent, 400, rng)
+    assert x.shape == (400, designs.K) and set(np.unique(x)) == {0, 1} and x[:, designs.CORNER].all()
+    changed = (x != parent).sum(1)
+    assert changed.max() > 15 and np.median(changed) > 1            # larger steps than single pixels
+
+
 def test_planner_unlearns_the_bias_of_a_cheap_test():
     """A cheap test that rewards the wrong pixels must not mislead the search once a few full tests are in."""
-    from matengine.composites.planner import FULL, QUICK, Search
+    from matengine.composites.planner import QUICK, Search
     weight = np.random.default_rng(6).normal(size=(2, designs.K)) * [[0.03], [0.05]]
     stiffness = lambda p: 1e9 * (0.1 + 1.6 * (np.asarray(p).mean((1, 2)) - 0.45))
     tough = lambda x, cheap: 1e6 * np.exp(1.2 - 2.2 * (designs.fraction(x) - 0.5) + x @ weight[0] + (x @ weight[1] if cheap else 0))
-    search = Search(0, tests=(QUICK, FULL), counts=(100, 10), first=100, variants=500, stiffness=stiffness)
+    search = Search(0, verify=(10, 100), first=100, warmup=400, stiffness=stiffness)
     for test, x in search:
         assert designs.valid(x).all()
         search.tell(tough(x, test is QUICK))

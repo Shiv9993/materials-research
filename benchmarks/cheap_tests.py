@@ -24,8 +24,8 @@ TESTS = {                                                           # rows, colu
     "full size, 20 x faster": (160, 200, 400, False),
     "mirrored half, 20 x faster": (80, 200, 400, True),
     "half height, 20 x faster": (80, 200, 400, False),
-    "60 % width, 40 x faster (CLOSE)": (160, 120, 800, False),
-    "40 % width, 80 x faster (QUICK)": (160, 80, 1600, False),
+    "60 % width, 20 x faster": (160, 120, 400, False),
+    "40 % width, 80 x faster (used by the planner)": (160, 80, 1600, False),
 }
 
 

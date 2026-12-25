@@ -2,8 +2,9 @@
 
 * Cheap tests that keep the physics. A narrower specimen pulled faster costs 1/70 or 1/200 of a full test. Its height and both of its
   halves are kept: short or mirrored specimens overrate designs that deflect the crack, and a search quickly learns to exploit that.
-* Screening. A Gaussian process on the slightly blurred pattern predicts the toughness of designs nobody has tested, so only the most
-  promising of thousands of variants get a cheap test. Stiffness is computed exactly for all of them (`stiffness.py`).
+* Screening. A Gaussian process on the pattern predicts the toughness of designs nobody has tested. Every batch of cheap tests is chosen
+  from thousands of new variants, bred over several generations. Their stiffness is computed, not predicted (`stiffness.py`).
+* Small batches first. A few dozen results already say where to look, so early batches are small and later ones grow.
 * Distrust. More Gaussian processes learn the ratio between each test and the next better one. Full tests go to the designs with the
   largest expected growth of the verified Pareto front, and only full tests count as results.
 """
@@ -14,7 +15,7 @@ import numpy as np
 from scipy.linalg import lapack, solve_triangular
 from scipy.stats import norm, qmc
 
-from .designs import K, N, ORBIT, SIZE, expand, fraction, random_designs, valid
+from .designs import CORNER, K, N, ORBIT, SIZE, expand, fraction, random_designs, valid
 from .evolution import best_first, offspring
 from .simulator import Material, specimen, tensile_test
 
@@ -37,10 +38,10 @@ class Test:
         return replace(material, rate=self.rate)
 
 
-QUICK, CLOSE, FULL = Test(80, 1600.0), Test(120, 800.0), Test()
+QUICK, FULL = Test(80, 1600.0), Test()
 
 
-def _blur(sigma=1.0):
+def _blur(sigma):
     """55 x 55 matrix that maps the bits of a design to its pattern blurred by `sigma` pixels, scaled so that distances are per pixel."""
     f = np.fft.fftfreq(N)
     smooth = np.exp(-2 * np.pi ** 2 * sigma ** 2 * (f[:, None] ** 2 + f ** 2))
@@ -49,37 +50,38 @@ def _blur(sigma=1.0):
     return images.reshape(K, -1)[:, first] * np.sqrt(SIZE / N ** 2)
 
 
-BLUR = _blur()
+BLURRED, SHARP = _blur(1.0), _blur(0.0)
 
 
 class Model:
     """Gaussian process averaged over many hyperparameter settings, weighted by their evidence.
 
-    Two kernels are added: one over a few numbers (rigid fraction, log stiffness, cheaper result), one over the blurred pattern.
-    Bounds: size and reach of the first kernel, size and reach of the second, noise.
+    It adds up kernels over a few numbers (rigid fraction, log stiffness, cheaper result), over the blurred pattern and, optionally, over
+    the sharp pattern. Bounds: size and reach of each kernel in this order, then the noise.
     """
 
     def __init__(self, low, high, settings=128, keep=4, subset=300, seed=0):
         low, high = np.log(low), np.log(high)
-        self.setting = np.exp(low + qmc.Sobol(5, seed=seed).random(settings) * (high - low))
+        self.setting = np.exp(low + qmc.Sobol(len(low), seed=seed).random(settings) * (high - low))
+        self.patterns = (BLURRED, SHARP)[:(len(low) - 3) // 2]
         self.keep, self.subset, self.rng = keep, subset, np.random.default_rng(seed)
 
     @classmethod
     def of_toughness(cls, **k):
-        return cls((0.3, 1.0, 0.1, 0.05, 0.03), (4.0, 8.0, 0.6, 0.3, 0.25), **k)
+        return cls((0.3, 1.0, 0.1, 0.05, 0.05, 0.05, 0.03), (4.0, 8.0, 0.6, 0.3, 0.4, 0.3, 0.2), settings=256, **k)
 
     @classmethod
     def of_ratio(cls, **k):
-        return cls((0.03, 0.7, 0.03, 0.05, 0.03), (0.4, 6.0, 0.3, 0.3, 0.25), **k)
+        return cls((0.03, 0.7, 0.03, 0.05, 0.08), (0.2, 6.0, 0.2, 0.3, 0.2), **{"keep": 16, **k})     # many settings: it starts from one result
 
     def _inputs(self, x, numbers):
-        return (np.asarray(numbers, float) - self.center) / self.spread, np.asarray(x, float) @ BLUR
+        return [(np.asarray(numbers, float) - self.center) / self.spread] + [np.asarray(x, float) @ m for m in self.patterns]
 
     @staticmethod
     def _kernels(a, b, settings):
-        d0, d1 = (((p ** 2).sum(1)[:, None] + (q ** 2).sum(1) - 2 * p @ q.T).clip(0) for p, q in zip(a, b))
-        for s0, r0, s1, r1, noise in settings:
-            yield s0 ** 2 * np.exp(d0 * (-0.5 / r0 ** 2)) + s1 ** 2 * np.exp(d1 * (-0.5 / r1 ** 2))
+        d = [((p ** 2).sum(1)[:, None] + (q ** 2).sum(1) - 2 * p @ q.T).clip(0) for p, q in zip(a, b)]
+        for s in settings:
+            yield sum(size ** 2 * np.exp(k * (-0.5 / reach ** 2)) for k, size, reach in zip(d, s[::2], s[1::2]))
 
     @staticmethod
     def _evidence(k, noise, y):
@@ -105,12 +107,12 @@ class Model:
         self.data = self._inputs(x, numbers)
         some = self.rng.permutation(len(y))[:self.subset]
         part = [d[some] for d in self.data]
-        evidence = np.array([self._evidence(k, s[4], y[some]) for k, s in zip(self._kernels(part, part, self.setting), self.setting)])
+        evidence = np.array([self._evidence(k, s[-1], y[some]) for k, s in zip(self._kernels(part, part, self.setting), self.setting)])
         best = np.argsort(-evidence)[:self.keep]                    # the rest carries little weight
         self.p = np.exp(evidence[best] - evidence.max())
         self.p /= self.p.sum()
         self.best = self.setting[best]
-        self.solved = [self._solve(k, s[4], y) for k, s in zip(self._kernels(self.data, self.data, self.best), self.best)]
+        self.solved = [self._solve(k, s[-1], y) for k, s in zip(self._kernels(self.data, self.data, self.best), self.best)]
         return self
 
     def predict(self, x, numbers):
@@ -122,7 +124,7 @@ class Model:
         for k, s, (inv, ones, total, offset, alpha) in zip(self._kernels(self._inputs(x, numbers), self.data, self.best), self.best, self.solved):
             ki = k @ inv
             mean.append(offset + k @ alpha)
-            var.append(s[0] ** 2 + s[2] ** 2 + s[4] ** 2 - (ki * k).sum(1) + (1 - k @ ones) ** 2 / total)
+            var.append((s[::2] ** 2).sum() - (ki * k).sum(1) + (1 - k @ ones) ** 2 / total)
         mean, var = np.array(mean), np.array(var).clip(1e-8)
         m = self.p @ mean
         return m, np.sqrt(self.p @ (var + (mean - m) ** 2))
@@ -134,7 +136,7 @@ class Model:
                                                                    self._kernels(z, z, self.best), self.best, self.solved):
             if c:
                 rest = 1 - k @ ones
-                cov = own - k @ inv @ k.T + np.outer(rest, rest) / total + (s[4] ** 2 + 1e-6) * np.eye(len(x))
+                cov = own - k @ inv @ k.T + np.outer(rest, rest) / total + (s[-1] ** 2 + 1e-6) * np.eye(len(x))
                 out.append(offset + k @ alpha + rng.normal(size=(c, len(x))) @ np.linalg.cholesky(cov).T)
         return np.concatenate(out)
 
@@ -155,159 +157,155 @@ def crossover(P, n, rng):
     return out
 
 
+def redraw(P, n, rng):
+    """Variants of the designs P with one rectangle drawn anew: solid, striped, its blocks grown or shrunk by a pixel, or copied from another
+    place of the same or another design."""
+    whole = expand(P).astype(bool)
+    beside = np.stack([np.roll(whole, s, a) for s in (1, -1) for a in (1, 2)])
+    grown, shrunk = whole | beside.any(0), whole & beside.all(0)
+    parents = rng.integers(len(P), size=n)
+    out = P[parents].copy()
+    for b, k in zip(out, parents):
+        i, j = rng.integers(0, N // 2, 2)
+        i, j = np.mgrid[i:rng.integers(i, N // 2) + 1, j:rng.integers(j, N // 2) + 1]
+        how = rng.integers(4)
+        if how == 0:
+            value = np.full(i.shape, rng.integers(0, 2))
+        elif how == 1:                                              # horizontal, vertical or diagonal
+            period = rng.choice([2, 2, 3, 4])
+            value = ((i, j, i + j)[rng.choice(3, p=[0.4, 0.4, 0.2])] + rng.integers(period)) % period < rng.integers(1, period)
+        elif how == 2:
+            value = (grown if rng.random() < 0.5 else shrunk)[k][i, j]
+        else:
+            source, (di, dj) = whole[k if rng.random() < 0.5 else rng.integers(len(P))], rng.integers(-4, 5, 2)
+            value = source[(i + di) % N, (j + dj) % N]
+        b[ORBIT[i, j]] = value
+        b[CORNER] = 1
+    return out
+
+
 class Search:
     """The planner. Iterate `for test, designs in search:` and answer each request with `search.tell(toughness)`.
 
-    tests: cheap to expensive; the last one is the full test whose results count.
-    counts: designs per round for each test. The first test runs in batches of `batch`, each chosen from `variants` new variants.
-    first, warmup: random designs at the start, and cheapest tests in the first round.
+    cheap, full: the two tests; only results of the full one count. verify=(2, 400) means two full tests for every 400 cheap ones.
+    first, warmup: random designs at the start, and cheap tests before the first full one. Batches grow with experience within `batch`.
+    variants, depth, parents: every batch is chosen from `depth` generations of `variants` new designs bred from the `parents` best.
+    redrawn: share of the variants in which a whole rectangle changes. Small changes alone get stuck.
+    unscreened: share of every batch that is tested whatever the model says, because it underrates what it has not seen.
+    memory: the model learns from at most this many designs, the best ones and the latest ones (which include its mistakes).
     """
 
-    def __init__(self, seed=0, tests=(QUICK, CLOSE, FULL), counts=(400, 40, 10), first=200, warmup=0, batch=100, variants=2000, parents=100,
-                 depth=1, stiffness=None, estimate=None):
+    def __init__(self, seed=0, cheap=QUICK, full=FULL, verify=(2, 400), first=50, warmup=800, batch=(25, 200), variants=500, depth=6, parents=100,
+                 redrawn=0.6, unscreened=0.3, memory=1500, stiffness=None, estimate=None):
         if stiffness is None:
             from .stiffness import youngs_modulus as stiffness, fast_modulus as estimate
-        self.tests, self.counts, self.first, self.warmup, self.batch, self.variants, self.parents = tests, counts, first, warmup, batch, variants, parents
-        self.depth = depth
-        self.rng, self.modulus, self.estimate = np.random.default_rng([seed, 11]), stiffness, estimate or stiffness
+        self.cheap, self.full, self.verify, self.first, self.warmup, self.batch = cheap, full, verify, first, warmup, batch
+        self.variants, self.depth, self.parents, self.redrawn, self.unscreened, self.memory = variants, depth, parents, redrawn, unscreened, memory
+        self.seed, self.rng, self.modulus, self.estimate = seed, np.random.default_rng([seed, 11]), stiffness, estimate or stiffness
         self.x, self.e = np.empty((0, K), np.uint8), np.empty(0)    # tested designs and their stiffness
-        self.t = np.empty((0, len(tests)))                          # log toughness in every test, NaN if not done
+        self.quick, self.real = np.empty(0), np.empty(0)            # log toughness in the cheap and in the full test, NaN if not done
         self.seen, self.order = set(), []
-        self.base = Model.of_toughness(seed=seed)                   # result of the first test, from the pattern alone
-        self.links = [Model.of_ratio(seed=seed + 1 + i) for i in range(len(tests) - 1)]     # log ratio of each test to the one before
-        self.fitted = [False] * len(tests)
+        self.bias = None                                            # model of the log ratio of the full to the cheap test
 
     # ---- what is known -------------------------------------------------------------------------------------------------------------
     @staticmethod
     def _numbers(x, e, *more):
         return np.stack([fraction(x), np.log(e), *more], 1)
 
-    def _refit(self, level):
-        done = np.isfinite(self.t[:, level])
-        if level == 0:
-            y = self.t[done, 0]
-            numbers = self._numbers(self.x[done], self.e[done])
-            trend = np.c_[np.ones(len(y)), numbers, numbers ** 2]
-            rest = y - trend @ np.linalg.lstsq(trend, y, rcond=None)[0]
-            self.base.fit(self.x[done], numbers, y - rest + rest.clip(-0.8))        # a few hopeless designs must not dominate the fit
-        else:
-            done &= np.isfinite(self.t[:, level - 1])
-            if done.sum() < 5:
-                return
-            low = self.t[done, level - 1]
-            self.links[level - 1].fit(self.x[done], self._numbers(self.x[done], self.e[done], low), self.t[done, level] - low)
-        self.fitted[level] = True
-
-    def _step_up(self, level, x, e, value):
-        """Mean and standard deviation of the log toughness in test `level`, given the one in the test before."""
-        if not self.fitted[level]:
-            return value, np.full(len(x), 0.2)
-        m, s = self.links[level - 1].predict(x, self._numbers(x, e, value))
-        return value + m, s
-
-    def believe(self):
-        """Expected log toughness of every tested design in the full test."""
-        mean = np.full(len(self.x), np.nan)
-        for level in range(len(self.tests)):
-            if level:
-                known = np.isfinite(mean)
-                mean[known] = self._step_up(level, self.x[known], self.e[known], mean[known])[0]
-            mean = np.where(np.isfinite(self.t[:, level]), self.t[:, level], mean)
-        return mean
+    def _correct(self, x, e, quick):
+        """Expected log toughness in the full test, given the cheap one, and its standard deviation."""
+        if self.bias is None:
+            return quick, np.full(len(x), 0.2)
+        mean, sd = self.bias.predict(x, self._numbers(x, e, quick))
+        return quick + mean, sd
 
     @property
     def results(self):
         """Fully tested designs in the order they were tested: bits, (stiffness, toughness)."""
         rows = np.array(self.order, int)
-        return self.x[rows], np.c_[self.e[rows], np.exp(self.t[rows, -1])]
+        return self.x[rows], np.c_[self.e[rows], np.exp(self.real[rows])]
 
     # ---- requests ------------------------------------------------------------------------------------------------------------------
-    def _add(self, x, e):
-        self.x, self.e = np.concatenate([self.x, x]), np.concatenate([self.e, e])
-        self.t = np.concatenate([self.t, np.full((len(x), len(self.tests)), np.nan)])
+    def _add(self, x):
+        self.x, self.e = np.concatenate([self.x, x]), np.concatenate([self.e, self.modulus(expand(x))])
+        self.quick, self.real = (np.concatenate([a, np.full(len(x), np.nan)]) for a in (self.quick, self.real))
         self.seen.update(b.tobytes() for b in x)
-        return np.arange(len(self.x) - len(x), len(self.x))
+        return self.cheap, np.arange(len(self.x) - len(x), len(self.x))
+
+    def _ask(self, test, rows):
+        self.asked = test, rows
+        return test, self.x[rows]
 
     def tell(self, toughness):
-        level, rows = self.asked
-        self.t[rows, level] = np.log(np.maximum(toughness, 1e2))
-        if level == len(self.tests) - 1:
-            self.order += list(rows)
-        self._refit(level)
-
-    def _ask(self, level, rows):
-        self.asked = level, np.asarray(rows)
-        return self.tests[level], self.x[rows]
+        test, rows = self.asked
+        log = np.log(np.maximum(toughness, 1e2))
+        if test == self.cheap:
+            self.quick[rows] = log
+            return
+        self.real[rows] = log
+        self.order += list(rows)
+        x, e, quick = self.x[self.order], self.e[self.order], self.quick[self.order]
+        self.bias = Model.of_ratio(seed=self.seed + 1).fit(x, self._numbers(x, e, quick), self.real[self.order] - quick)
 
     def __iter__(self):
-        x = random_designs(self.first, self.rng)
-        yield self._ask(0, self._add(x, self.modulus(expand(x))))
-        cheap = max(self.warmup, self.counts[0])
+        yield self._ask(*self._add(random_designs(self.first, self.rng)))
+        goal, (full, cheap) = self.warmup, self.verify
         while True:
-            for _ in range(max(1, round(cheap / self.batch))):
-                yield self._ask(0, self._add(*self._screen(self.batch)))
-            cheap = self.counts[0]
-            for level in range(1, len(self.tests)):
-                rows = self._promote(level, self.counts[level])
-                if len(rows):
-                    yield self._ask(level, rows)
+            while len(self.x) < goal:
+                n = int(np.clip(len(self.x) // 8, *self.batch))
+                yield self._ask(*self._add(self._screen(min(n, goal - len(self.x)))))
+            yield self._ask(self.full, self._choose(full * len(self.x) // cheap - len(self.order)))
+            goal = len(self.x) + cheap
 
-    def _variants(self, P, F, seen):
-        """New variants of the designs P, half by crossover and half by the paper's mutations."""
-        new = []
-        for b in crossover(P, self.variants, self.rng):
-            if len(new) < self.variants // 2 and valid(b) and b.tobytes() not in seen:
-                seen.add(b.tobytes())
-                new.append(b)
-        return np.concatenate([np.array(new, np.uint8).reshape(-1, K), offspring(P, F, self.variants - len(new), seen, self.rng)])
+    def _variants(self, P, F, n, seen):
+        """n new variants of the designs P: redrawn rectangles, crossover and the paper's mutations."""
+        new, m = [], round(self.redrawn * n)
+        for source, goal in ((redraw, m), (crossover, m + (n - m) // 2)):
+            for b in source(P, 2 * n, self.rng):
+                if len(new) < goal and b.tobytes() not in seen and valid(b):
+                    seen.add(b.tobytes())
+                    new.append(b)
+        return np.concatenate([np.array(new, np.uint8).reshape(-1, K), offspring(P, F, n - len(new), seen, self.rng)])
 
     def _screen(self, n):
-        """The n most promising of many new variants of the best designs so far."""
-        known = np.c_[self.e, np.exp(self.believe())]
-        keep = best_first(known)[:self.parents]
-        P, F, seen = self.x[keep], known[keep], set(self.seen)
-        x, e, up, gain = np.empty((0, K), np.uint8), np.empty(0), np.empty(0), np.empty(0)
-        for step in range(self.depth):
-            if step:                                                # breed the best untested variants, too
-                keep = best_first(np.r_[known, np.c_[e, np.exp(mean)]])[:self.parents]
-                P, F = np.concatenate([self.x, x])[keep], np.r_[known, np.c_[e, np.exp(mean)]][keep]
-            new = self._variants(P, F, seen)
+        """n variants of the best designs: a few at random, the others chosen from many by their predicted toughness."""
+        known = np.c_[self.e, np.exp(np.where(np.isnan(self.real), self._correct(self.x, self.e, self.quick)[0], self.real))]
+        rows = np.arange(len(known))
+        if len(rows) > self.memory:
+            rows = np.union1d(best_first(known)[:self.memory * 2 // 3], rows[-self.memory // 3:])
+        X, E, y, known, seen = self.x[rows], self.e[rows], self.quick[rows], known[rows], set(self.seen)
+        best = best_first(known)[:self.parents]
+        free = self._variants(X[best], known[best], round(self.unscreened * n), seen)
+        n -= len(free)
+        numbers = self._numbers(X, E)
+        trend = np.c_[np.ones(len(y)), numbers, numbers ** 2]
+        rest = y - trend @ np.linalg.lstsq(trend, y, rcond=None)[0]
+        model = Model.of_toughness(seed=self.seed).fit(X, numbers, y - rest + rest.clip(-0.8))      # hopeless designs must not dominate the fit
+        x, e, mean, gain = X[:0], E[:0], E[:0], E[:0]
+        for _ in range(self.depth):                                 # breed the best designs, tested or not
+            f = np.r_[known, np.c_[e, np.exp(mean)]]
+            best = best_first(f)[:self.parents]
+            new = self._variants(np.concatenate([X, x])[best], f[best], self.variants, seen)
             ne = self.estimate(expand(new))
-            nm, sd = self.base.predict(new, self._numbers(new, ne))
-            nu = self._above(0, new, ne, nm)
-            x, e, up, gain = np.concatenate([x, new]), np.r_[e, ne], np.r_[up, nu], np.r_[gain, expected_growth(ne, nm + nu, sd, known)]
-            mean = nm + nu if not step else np.r_[mean, nm + nu]
-            some = np.argsort(-gain, kind="stable")[:4 * n]
-            x, e, up, gain, mean = x[some], e[some], up[some], gain[some], mean[some]
-        x, up = x[:2 * n], up[:2 * n]                               # the finalists get their exact stiffness
-        e = self.modulus(expand(x))
-        pick = _best_batch(e, self.base.sample(x, self._numbers(x, e), 64, self.rng) + up, known, n)
-        return x[pick], e[pick]
+            quick, sd = model.predict(new, self._numbers(new, ne))
+            nm = self._correct(new, ne, quick)[0]
+            x, e, mean, gain = np.concatenate([x, new]), np.r_[e, ne], np.r_[mean, nm], np.r_[gain, expected_growth(ne, nm, sd, known)]
+            best = np.argsort(-gain, kind="stable")[:4 * n]
+            x, e, mean, gain = x[best], e[best], mean[best], gain[best]
+        x, e = x[:2 * n], e[:2 * n]
+        draw = model.sample(x, self._numbers(x, e), 64, self.rng)
+        quick = draw.mean(0)
+        return np.concatenate([x[_best_batch(e, draw + self._correct(x, e, quick)[0] - quick, known, n)], free])
 
-    def _above(self, level, x, e, value):
-        """What the better tests are expected to add to a log toughness in test `level`."""
-        top = value
-        for higher in range(level + 1, len(self.tests)):
-            top = self._step_up(higher, x, e, top)[0]
-        return top - value
-
-    def _promote(self, level, n):
-        """The n designs whose next better test has the largest expected growth: of the verified front if it is the full test, else of
-        the front of everything believed so far."""
-        rows = np.flatnonzero(np.isnan(self.t[:, level]) & np.isfinite(self.t[:, level - 1]))
-        if not len(rows):
-            return rows
-        front = self.results[1] if level == len(self.tests) - 1 else np.c_[self.e, np.exp(self.believe())]
-        value = self.t[rows, level - 1]
-        mean, sd = self._step_up(level, self.x[rows], self.e[rows], value)
-        up = self._above(level, self.x[rows], self.e[rows], mean)
-        some = np.argsort(-expected_growth(self.e[rows], mean + up, sd, front), kind="stable")[:max(10 * n, 200)]
-        rows, value, up, mean = rows[some], value[some], up[some], mean[some]
-        if self.fitted[level]:
-            draw = value + self.links[level - 1].sample(self.x[rows], self._numbers(self.x[rows], self.e[rows], value), 64, self.rng)
-        else:
-            draw = mean + 0.2 * self.rng.normal(size=(64, len(rows)))
-        return rows[_best_batch(self.e[rows], draw + up, front, n)]
+    def _choose(self, n):
+        """The n designs whose full test is expected to make the verified front grow most."""
+        rows, front = np.flatnonzero(np.isnan(self.real)), self.results[1]
+        mean, sd = self._correct(self.x[rows], self.e[rows], self.quick[rows])
+        some = np.argsort(-expected_growth(self.e[rows], mean, sd, front), kind="stable")[:max(10 * n, 200)]
+        rows, mean, sd = rows[some], mean[some], sd[some]
+        x, e, quick = self.x[rows], self.e[rows], self.quick[rows]
+        draw = mean + sd * self.rng.normal(size=(64, len(rows))) if self.bias is None else quick + self.bias.sample(x, self._numbers(x, e, quick), 64, self.rng)
+        return rows[_best_batch(e, draw, front, n)]
 
 
 def _best_batch(e, log_toughness, front, n):

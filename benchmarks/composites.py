@@ -2,8 +2,8 @@
 
     python benchmarks/composites.py nsga2 --seeds 0 1        # MIT's modified NSGA-II, 20,000 simulations; sets the target
     python benchmarks/composites.py nmo --seeds 0 1 2 3      # MIT's network-guided search (NMO)
-    python benchmarks/composites.py ours --seeds 0 1 2 3 4   # the planner of this package, until 300 full simulations
-    python benchmarks/composites.py summary                  # simulations each search needs to reach the target
+    python benchmarks/composites.py ours --seeds 0 1 2 3 4 5 6 7 8 9   # the planner of this package, for the work of 300 full simulations
+    python benchmarks/composites.py summary                  # simulation work each search needs to reach the target
     python benchmarks/composites.py library                  # best designs of all runs -> models/composites.npz
 
 Settings of the planner were chosen on seeds from 100 upwards. Seeds 0 to 9 are for the comparison only.
@@ -20,12 +20,13 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from matengine.composites.designs import expand, random_designs  # noqa: E402
-from matengine.composites.evolution import Archive, best_first, hypervolume, offspring  # noqa: E402
-from matengine.composites.planner import FULL  # noqa: E402
+from matengine.composites.evolution import Archive, best_first, hypervolume, offspring, rank_and_crowding  # noqa: E402
+from matengine.composites.planner import FULL, QUICK  # noqa: E402
 from matengine.composites.simulator import Material, tensile_test  # noqa: E402
-from matengine.composites.stiffness import youngs_modulus  # noqa: E402
+from matengine.composites.stiffness import fast_modulus, youngs_modulus  # noqa: E402
 
 M = Material()
+UNIT = 1.4727e9                                                     # element-steps of an average full simulation in the two NSGA-II runs
 OUT = Path(os.environ.get("MATENGINE_RESULTS", Path(__file__).resolve().parents[1] / "results" / "composites"))
 # toughness in MPa of twelve random designs from the reference simulator (matengine/composites/simulator.py), for the start-up check
 CHECK = np.array([.592, .872, 1.067, 1.554, 1.040, 1.405, 1.073, .843, .384, .670, .502, .792])
@@ -80,15 +81,32 @@ class Track:
     """One search in a race: its growth curve and what it cost."""
 
     def __init__(self, search):
-        self.search, self.steps, self.curve, self.cost, self.begin = search, iter(search), [], {}, time.time()
+        self.search, self.steps, self.curve, self.cost, self.begin, self.thinking = search, iter(search), [], {}, time.time(), 0.0
+
+    def ask(self):
+        begin = time.time()
+        try:
+            return next(self.steps)
+        finally:
+            self.thinking += time.time() - begin
+
+    def tell(self, toughness):
+        begin = time.time()
+        self.search.tell(toughness)
+        self.thinking += time.time() - begin
 
     def count(self, test):
         return self.cost.get(test, [0, 0])[0]
 
     def row(self):
-        """(full tests, element-steps in full tests, element-steps in cheaper tests, hypervolume, seconds)"""
+        """(full tests, element-steps in full tests, element-steps in cheaper tests, hypervolume, seconds, seconds spent on planning)"""
         x, f = self.search.results
-        return [len(x), self.cost.get(FULL, [0, 0])[1], sum(c[1] for t, c in self.cost.items() if t != FULL), hypervolume(f), time.time() - self.begin]
+        cheap = sum(c[1] for t, c in self.cost.items() if t != FULL)
+        return [len(x), self.cost.get(FULL, [0, 0])[1], cheap, hypervolume(f), time.time() - self.begin, self.thinking]
+
+    def spent(self):
+        """All work so far, in average full simulations of NSGA-II."""
+        return sum(work for _, work in self.cost.values()) / UNIT
 
 
 class Lab:
@@ -114,7 +132,7 @@ class Lab:
             if stop(name, track):
                 return
             try:
-                test, x = next(track.steps)
+                test, x = track.ask()
             except StopIteration:
                 return
             waiting[name] = [test, np.full(len(x), np.nan)]
@@ -132,7 +150,7 @@ class Lab:
                     cost[1] += strain / (test.rate * tester.dt) * tester.shape[0] * tester.shape[1]
             for name in [n for n, w in waiting.items() if np.isfinite(w[1]).all()]:
                 test, toughness = waiting.pop(name)
-                tracks[name].search.tell(toughness)
+                tracks[name].tell(toughness)
                 if test == FULL:
                     tracks[name].curve.append(tracks[name].row())
                     if report:
@@ -187,8 +205,8 @@ def save_tracks(tracks, path):
         x, f = t.search.results
         out.update({f"{name} x": np.packbits(x, axis=1), f"{name} f": f, f"{name} curve": np.array(t.curve)})
         out[f"{name} cost"] = np.array([[float(k.width), k.rate, *v] for k, v in t.cost.items()])
-        if hasattr(t.search, "t"):                                  # the planner also has cheaper tests: keep all of them
-            out.update({f"{name} tested x": np.packbits(t.search.x, axis=1), f"{name} tested e": t.search.e, f"{name} tested log t": t.search.t})
+        if hasattr(t.search, "quick"):                              # the planner also has cheap tests: keep all of them
+            out.update({f"{name} tested x": np.packbits(t.search.x, axis=1), f"{name} tested e": t.search.e, f"{name} tested log t": t.search.quick})
     np.savez_compressed(path, **out)
 
 
@@ -220,65 +238,74 @@ def nmo_seeds(seeds, device, budget, hours):
 def ours(seeds, device, budget, hours):
     from matengine.composites.planner import Search
     begin, last, lab = time.time(), [time.time()], Lab(device)
-    searches = {f"ours {s}": Search(s, stiffness=lambda p: youngs_modulus(p, M, device=f"cuda:{device}")) for s in seeds}
-    for test in next(iter(searches.values())).tests:
+    searches = {f"ours {s}": Search(s, stiffness=lambda p: youngs_modulus(p, M, device=f"cuda:{device}"), estimate=fast_modulus) for s in seeds}
+    for test in (QUICK, FULL):
         check(lab.tester(test), test)
 
     def report(name, track):
-        n = track.count(FULL)
-        if n <= 50 or n % 50 == 0:
-            r = track.curve[-1]
-            say(f"{name}: {n} full simulations, cheaper ones worth {r[2] / (r[1] / n):.1f}, hypervolume {r[3] / 1e15:.4f}e15, {(time.time() - begin) / 60:.0f} min")
+        say(f"{name}: {track.count(FULL)} full simulations, all work {track.spent():.1f}, hypervolume {track.curve[-1][3] / 1e15:.4f}e15, {(time.time() - begin) / 60:.0f} min")
         if time.time() - last[0] > 300:
             last[0] = time.time()
             save_tracks({k: v for k, v in tracks.items() if v.curve}, OUT / f"ours_gpu{device}.npz")
 
     tracks = {}
-    lab.race(searches, lambda n, t: tracks.setdefault(n, t) is None or t.count(FULL) >= budget or time.time() - begin > hours * 3600, report)
+    lab.race(searches, lambda n, t: tracks.setdefault(n, t) is None or t.spent() >= budget or time.time() - begin > hours * 3600, report)
     save_tracks(tracks, OUT / f"ours_gpu{device}.npz")
 
 
 def runs():
-    """{method: [(simulations, cost of cheaper tests in full simulations, hypervolume in 1e15)]} of every saved run."""
+    """{method: [(full simulations, all simulation work, hypervolume in 1e15, seconds of planning) after every batch]} of every saved run.
+
+    The unit of work is the average full simulation of the NSGA-II runs. Work is counted in element-steps, so that long simulations of tough
+    designs and all cheaper tests count for what they cost.
+    """
     out, work = {"nsga2": [], "nmo": [], "ours": []}, []
     for f in sorted(OUT.glob("nsga2_*.npz")):
         d = np.load(f)
         a = Archive()
         a.add(np.unpackbits(d["x"], axis=1)[:, :55], d["f"])
-        g = a.growth() / 1e15
-        out["nsga2"].append(np.c_[np.arange(1, len(g) + 1), np.zeros(len(g)), g])
-        work.append(d["work"] / len(g))
-    unit = float(np.mean(work))                                     # element-steps of an average full simulation of the baseline
+        n = np.arange(1, len(a.x) + 1)
+        out["nsga2"].append(np.c_[n, n, a.growth() / 1e15, np.full(len(n), np.nan)])
+        work.append(d["work"] / len(n))
+    unit = float(np.mean(work))
     for f in sorted([*OUT.glob("nmo_gpu*.npz"), *OUT.glob("ours_gpu*.npz")]):
         d = np.load(f)
         for k in d.files:
             if k.endswith(" curve"):
                 c = d[k]
-                out[k.split()[0]].append(np.c_[c[:, 0], c[:, 2] / unit, c[:, 3] / 1e15])
+                out[k.split()[0]].append(np.c_[c[:, 0], (c[:, 1] + c[:, 2]) / unit, c[:, 3] / 1e15, c[:, 5] if c.shape[1] > 5 else np.full(len(c), np.nan)])
     return out
 
 
 def summary():
-    data = runs()
-    target = float(np.mean([c[-1, 2] for c in data["nsga2"]]))
-    table = {"target hypervolume, 1e15 N2/m4": round(target, 4), "target": "mean of NSGA-II after " + ", ".join(str(int(c[-1, 0])) for c in data["nsga2"]) + " simulations"}
-    for name, curves in data.items():
-        rows = []
-        for c in curves:
-            hit = np.flatnonzero(c[:, 2] >= target)
-            rows.append([c[hit[0], 0], c[hit[0], 0] + c[hit[0], 1]] if len(hit) else [np.nan, np.nan])
-        rows = np.array(rows)
-        at = lambda n: [round(float(c[c[:, 0] <= n][-1, 2]), 4) for c in curves if c[-1, 0] >= n]
-        table[name] = {"runs": len(curves), "reached the target": int(np.isfinite(rows[:, 0]).sum()) if len(rows) else 0,
-                       "full simulations to target": [None if np.isnan(v) else int(v) for v in rows[:, 0]] if len(rows) else [],
-                       "including cheaper tests": [None if np.isnan(v) else round(float(v), 1) for v in rows[:, 1]] if len(rows) else [],
-                       "hypervolume": {n: at(n) for n in (10, 20, 50, 100, 200, 300, 500, 1000, 2000, 3000, 5000, 10000, 20000) if at(n)}}
-    (OUT / "summary.json").write_text(json.dumps(table, indent=1) + "\n")
-    print(json.dumps(table, indent=1))
+    """Mean hypervolume of all runs of a method against the work done, and the work at which that mean reaches each target."""
+    data = {k: v for k, v in runs().items() if v}
+    level = lambda c, work, column=2: np.r_[0.0, c[:, column]][np.searchsorted(c[:, 1], work, side="right")]
+    ends = {k: min(c[-1, 1] for c in v) for k, v in data.items()}   # all runs of a method have at least this much work
+    targets = {f"mean of {name} after the work of {ends[k]:.0f} simulations": float(np.mean([level(c, ends[k]) for c in data[k]]))
+               for k, name in (("nsga2", "NSGA-II"), ("nmo", "NMO")) if k in data}
+    out = {"targets, 1e15 N2/m4": {k: round(v, 3) for k, v in targets.items()}}
+    for k, curves in data.items():
+        work = np.unique(np.concatenate([c[:, 1] for c in curves]))
+        work = work[work <= ends[k]]
+        mean = np.mean([level(c, work) for c in curves], 0)
+        row = out[k] = {"runs": len(curves), "work per run": round(ends[k], 1), "to reach the targets": {}}
+        for name, target in targets.items():
+            hit = work[np.argmax(mean >= target - 1e-12)] if mean.max() >= target - 1e-12 else None
+            alone = [next((r[1] for r in c if r[2] >= target), None) for c in curves]
+            row["to reach the targets"][name] = None if hit is None else {
+                "work": round(float(hit), 1), "full simulations": round(float(np.mean([level(c, hit, 0) for c in curves])), 1),
+                "seconds of planning": round(float(np.mean([level(c, hit, 3) for c in curves]))) if np.isfinite(curves[0][-1, 3]) else None}
+            row["to reach the targets"][name + ", each run"] = [None if a is None else round(float(a), 1) for a in alone]
+        row["hypervolume at work (mean, standard deviation)"] = {
+            n: [round(float(f([level(c, n) for c in curves])), 3) for f in (np.mean, np.std)]
+            for n in (10, 20, 50, 100, 150, 200, 300, 500, 1000, 2000, 3000, 5000, 10000, 20000) if n <= ends[k]}
+    (OUT / "summary.json").write_text(json.dumps(out, indent=1) + "\n")
+    print(json.dumps(out, indent=1))
 
 
-def library():
-    """The Pareto front of every design that had a full simulation in any run."""
+def library(candidates=80):
+    """The best designs of all runs. Each is simulated again with the reference simulator and only the lower of its two values counts."""
     x, f, source = [], [], []
     for name in sorted(OUT.glob("*_*.npz")):
         d = np.load(name)
@@ -288,17 +315,29 @@ def library():
             f.append(values)
             source += [who] * len(values)
     x, f, source = np.concatenate(x), np.concatenate(f), np.array(source)
-    order = np.lexsort((-f[:, 1], -f[:, 0]))
-    front = order[f[order, 1] > np.maximum.accumulate(np.r_[-np.inf, f[order[:-1], 1]])]
+    total, best = len(f), best_first(f)
+    best = best[np.unique(x[best], axis=0, return_index=True)[1]]    # each design once
+    best = best[np.argsort(rank_and_crowding(f[best])[0], kind="stable")][:candidates]
+    x, f, source = x[best], f[best], source[best]
+    with get_context("spawn").Pool() as pool:
+        again = np.array(pool.map(reference, list(x), chunksize=1))
+    say(f"second simulation: median deviation {np.median(np.abs(np.log(again / f[:, 1]))):.1%}, {np.mean(np.abs(np.log(again / f[:, 1])) > 0.1):.0%} of the designs differ by more than 10 %")
+    f = np.c_[f[:, 0], np.minimum(f[:, 1], again)]
+    front = np.flatnonzero(rank_and_crowding(f)[0] == 0)
+    front = front[np.argsort(-f[front, 0])]
     np.savez_compressed(OUT.parents[1] / "models" / "composites.npz", x=np.packbits(x[front], axis=1), stiffness=f[front, 0], toughness=f[front, 1], source=source[front])
-    print(len(f), "designs simulated,", len(front), "on the front:", dict(zip(*np.unique(source[front], return_counts=True))))
+    say(f"{total} designs simulated, {len(front)} on the front, hypervolume {hypervolume(f) / 1e15:.3f}e15:", {str(k): int(v) for k, v in zip(*np.unique(source[front], return_counts=True))})
+
+
+def reference(bits):
+    return tensile_test(FULL.build(expand(bits)), FULL.material(M), every=FULL.every)[0]
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("task", choices=["nsga2", "nmo", "ours", "summary", "library"])
     ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1])
-    ap.add_argument("--budget", type=int, default=None, help="full simulations per seed (default 20000 for nsga2, 5000 for nmo, 300 for ours)")
+    ap.add_argument("--budget", type=int, default=None, help="simulations per seed (default 20000 for nsga2, 5000 for nmo; for ours 300, cheap tests included)")
     ap.add_argument("--hours", type=float, default=8.0, help="stop and save after this time")
     ap.add_argument("--gpus", type=int, default=2)
     a = ap.parse_args()

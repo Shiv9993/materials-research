@@ -1,0 +1,72 @@
+{
+ "full size, 20 x faster": {
+  "cost, share of a full test": 0.0653,
+  "correlation with the full test": 0.975,
+  "found on the mirrored specimen": {
+   "full test / this test": 0.75,
+   "spread of the log ratio": 0.148,
+   "correlation": 0.925
+  },
+  "random": {
+   "full test / this test": 0.69,
+   "spread of the log ratio": 0.379,
+   "correlation": 0.988
+  }
+ },
+ "mirrored half, 20 x faster": {
+  "cost, share of a full test": 0.0364,
+  "correlation with the full test": 0.948,
+  "found on the mirrored specimen": {
+   "full test / this test": 0.56,
+   "spread of the log ratio": 0.258,
+   "correlation": 0.755
+  },
+  "random": {
+   "full test / this test": 0.64,
+   "spread of the log ratio": 0.348,
+   "correlation": 0.989
+  }
+ },
+ "half height, 20 x faster": {
+  "cost, share of a full test": 0.0378,
+  "correlation with the full test": 0.955,
+  "found on the mirrored specimen": {
+   "full test / this test": 0.55,
+   "spread of the log ratio": 0.249,
+   "correlation": 0.772
+  },
+  "random": {
+   "full test / this test": 0.55,
+   "spread of the log ratio": 0.348,
+   "correlation": 0.978
+  }
+ },
+ "60 % width, 20 x faster": {
+  "cost, share of a full test": 0.0348,
+  "correlation with the full test": 0.961,
+  "found on the mirrored specimen": {
+   "full test / this test": 1.08,
+   "spread of the log ratio": 0.16,
+   "correlation": 0.918
+  },
+  "random": {
+   "full test / this test": 0.92,
+   "spread of the log ratio": 0.435,
+   "correlation": 0.985
+  }
+ },
+ "40 % width, 80 x faster (used by the planner)": {
+  "cost, share of a full test": 0.0073,
+  "correlation with the full test": 0.955,
+  "found on the mirrored specimen": {
+   "full test / this test": 0.84,
+   "spread of the log ratio": 0.186,
+   "correlation": 0.896
+  },
+  "random": {
+   "full test / this test": 0.65,
+   "spread of the log ratio": 0.567,
+   "correlation": 0.976
+  }
+ }
+}

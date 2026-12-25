@@ -56,13 +56,14 @@ def _assemble(m, ke, ny):
     return band, rhs
 
 
-@njit(cache=True, fastmath=True)
-def _quarter(m, ke):
-    """Reaction of a quarter of the specimen: mirror planes on the right and at the bottom, free on the left, top moved by one."""
+@njit(cache=True, fastmath=True, error_model="numpy")
+def _eighth(m, ke):
+    """Reaction of an eighth of the specimen (half a tile by half a tile): mirror planes at the right, bottom and top, free at the left,
+    top moved by one."""
     ny, nx = m.shape
     w = 2 * (nx + 1)
     n, b = w * (ny + 1), w + 3
-    a, rhs, dof = np.zeros((n, b + 1)), np.zeros(n), np.empty(8, np.int64)      # a[i, b - (i - j)] holds entry (i, j) of the lower half
+    a, rhs, dof = np.zeros((n + b + 2, b + 1)), np.zeros(n + b + 2), np.empty(8, np.int64)      # a[i, b - i + j] holds entry (i, j), j <= i
     fixed, value = np.zeros(n, np.bool_), np.zeros(n)
     for i in range(nx + 1):
         fixed[2 * i + 1] = fixed[ny * w + 2 * i + 1] = True
@@ -89,44 +90,45 @@ def _quarter(m, ke):
     for i in range(n):
         if fixed[i]:
             a[i, b] = 1
-    # Banded Cholesky, row by row; the forward solution y of the load gives the energy: reaction = top - y.y
-    work = 0.0
-    for i in range(n):
-        first = max(0, i - b)
-        ri = a[i]
-        for j in range(first, i):
-            rj = a[j]
-            low = max(first, j - b)
-            p, q, s = ri[b - i + low:b - i + j], rj[b - j + low:b], 0.0
-            for k in range(len(q)):
-                s += p[k] * q[k]
-            ri[b - i + j] = (ri[b - i + j] - s) / rj[b]
-        s, y = ri[b], rhs[i]
-        for k in range(first, i):
-            v = ri[b - i + k]
-            s -= v * v
-            y -= v * rhs[k]
-        ri[b] = np.sqrt(s)
-        rhs[i] = y / ri[b]
-        work += rhs[i] ** 2
+    # Cholesky factorisation, two columns at a time. The forward solution y of the load is enough: reaction = top - y.y
+    u, v, work = np.empty(b), np.empty(b), 0.0
+    for p in range(0, n, 2):
+        d1 = np.sqrt(a[p, b])
+        side = a[p + 1, b - 1] / d1
+        d2 = np.sqrt(a[p + 1, b] - side * side)
+        y1 = rhs[p] / d1
+        y2 = (rhs[p + 1] - side * y1) / d2
+        work += y1 * y1 + y2 * y2
+        for r in range(b):                                          # columns p and p + 1 of the factor, rows from p + 2
+            row = a[p + 2 + r]
+            u[r] = row[b - 2 - r] / d1 if r < b - 1 else 0.0
+            v[r] = (row[b - 1 - r] - side * u[r]) / d2
+        for r in range(b):
+            f, g = u[r], v[r]
+            if f != 0 or g != 0:
+                row = a[p + 2 + r, b - r:]
+                for c in range(r + 1):
+                    row[c] -= f * u[c] + g * v[c]
+                rhs[p + 2 + r] -= f * y1 + g * y2
     return top - work
 
 
 @njit(parallel=True, cache=True)
-def _quarters(maps, ke):
+def _eighths(maps, ke):
     out = np.empty(len(maps))
     for i in prange(len(maps)):
-        out[i] = _quarter(maps[i], ke)
+        out[i] = _eighth(maps[i], ke)
     return out
 
 
 def fast_modulus(patterns, material=Material()):
-    """Young's modulus within 1-2 % from a quarter of the specimen, about 1 ms per design and core. It ignores that the interface
-    layer sits on one side of each pixel only, which breaks the mirror symmetry a little."""
+    """Young's modulus within 1-2 % from an eighth of the specimen, 0.4 ms per design and core. It ignores that the interface layer sits
+    on one side of each pixel only, which breaks the mirror symmetry a little."""
     mu, lam = material.lame(material.stiffness)
     scale = mu.max()
     ke = np.stack([_element(l / scale, m / scale) for l, m in zip(lam, mu)])
-    return _quarters(np.stack([upsample(p)[:, :S // 2] for p in np.asarray(patterns)]).astype(np.int64), ke) * scale * 2
+    half = S // 2
+    return _eighths(np.stack([upsample(p)[half:, :half] for p in np.asarray(patterns)]).astype(np.int64), ke) * scale
 
 
 def _banded(pattern, ke, tiles):

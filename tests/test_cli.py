@@ -45,6 +45,20 @@ def test_route(capsys, monkeypatch, tmp_path):
     assert [r["row"] for r in rows] == ["1", "3", "4", "2"] and "path length 3" in note and "proven shortest" in note
 
 
+def test_composite(capsys, monkeypatch, tmp_path):
+    from matengine.composites.designs import expand, random_designs
+    x = random_designs(4, np.random.default_rng(0))
+    library, saved = tmp_path / "library.npz", tmp_path / "pattern.csv"
+    np.savez(library, x=np.packbits(x, axis=1), stiffness=np.array([0.5, 0.9, 1.0, 1.4]) * 1e9, toughness=np.array([4.0, 2.0, 3.0, 1.0]) * 1e6)
+    monkeypatch.setattr("sys.argv", ["matengine", "composite", "--stiffness", "0.8", "--library", str(library), "--save", str(saved)])
+    main()
+    assert "stiffness 1.000 GPa, toughness 3.000 MJ/m3" in capsys.readouterr().out      # the toughest that is stiff enough
+    assert (np.loadtxt(saved, int, delimiter=",") == expand(x[2:3])[0]).all()
+    monkeypatch.setattr("sys.argv", ["matengine", "composite", "--stiffness", "1.2", "--toughness", "2", "--library", str(library)])
+    with pytest.raises(SystemExit, match="no verified design"):
+        main()
+
+
 @pytest.mark.parametrize("args, message", [
     (["recipe", "XXX", "C"], "unknown zeolite"),
     (["recipe", "CHA", "C1CC"], "not a valid SMILES"),
