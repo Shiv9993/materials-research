@@ -13,7 +13,7 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, replace
 
 import numpy as np
-from scipy.linalg import lapack, solve_triangular
+import torch
 from scipy.stats import norm, qmc
 
 from .designs import CORNER, K, N, ORBIT, SIZE, expand, fraction, random_designs, valid
@@ -58,14 +58,14 @@ class Model:
     """Gaussian process averaged over many hyperparameter settings, weighted by their evidence.
 
     It adds up kernels over a few numbers (rigid fraction, log stiffness, cheaper result), over the blurred pattern and, optionally, over
-    the sharp pattern. Bounds: size and reach of each kernel in this order, then the noise.
+    the sharp pattern. Bounds: size and reach of each kernel in this order, then the noise. `device` is where the algebra runs.
     """
 
-    def __init__(self, low, high, settings=128, keep=4, subset=300, seed=0):
+    def __init__(self, low, high, settings=128, keep=4, subset=300, seed=0, device="cpu"):
         low, high = np.log(low), np.log(high)
         self.setting = np.exp(low + qmc.Sobol(len(low), seed=seed).random(settings) * (high - low))
-        self.patterns = (BLURRED, SHARP)[:(len(low) - 3) // 2]
-        self.keep, self.subset, self.rng = keep, subset, np.random.default_rng(seed)
+        self.keep, self.subset, self.rng, self.device = keep, subset, np.random.default_rng(seed), device
+        self.patterns = [self._tensor(m) for m in (BLURRED, SHARP)[:(len(low) - 3) // 2]]
 
     @classmethod
     def of_toughness(cls, **k):
@@ -75,71 +75,72 @@ class Model:
     def of_ratio(cls, **k):
         return cls((0.03, 0.7, 0.03, 0.05, 0.08), (0.2, 6.0, 0.2, 0.3, 0.2), **{"keep": 16, **k})     # many settings: it starts from one result
 
+    def _tensor(self, a):
+        return torch.as_tensor(np.asarray(a, float), device=self.device)
+
     def _inputs(self, x, numbers):
-        return [(np.asarray(numbers, float) - self.center) / self.spread] + [np.asarray(x, float) @ m for m in self.patterns]
+        x = self._tensor(x)
+        return [self._tensor((np.asarray(numbers, float) - self.center) / self.spread)] + [x @ m for m in self.patterns]
 
-    @staticmethod
-    def _kernels(a, b, settings):
-        d = [((p ** 2).sum(1)[:, None] + (q ** 2).sum(1) - 2 * p @ q.T).clip(0) for p, q in zip(a, b)]
-        for s in settings:
-            yield sum(size ** 2 * np.exp(k * (-0.5 / reach ** 2)) for k, size, reach in zip(d, s[::2], s[1::2]))
+    def _kernels(self, a, b, settings):
+        """Covariance between two sets of designs for a batch of settings, shape (settings, len(a), len(b))."""
+        s, out = self._tensor(settings)[:, :, None, None], 0
+        for j, (p, q) in enumerate(zip(a, b)):
+            far = ((p ** 2).sum(1)[:, None] + (q ** 2).sum(1) - 2 * p @ q.T).clamp_(min=0)
+            out = out + (far * (-0.5 / s[:, 2 * j + 1] ** 2)).exp_().mul_(s[:, 2 * j] ** 2)
+        return out
 
-    @staticmethod
-    def _evidence(k, noise, y):
-        """Log marginal likelihood of the data with an unknown offset."""
-        lower = np.linalg.cholesky(k + noise ** 2 * np.eye(len(y)))
-        one, z = solve_triangular(lower, np.c_[np.ones(len(y)), y], lower=True, check_finite=False).T
-        total = one @ one
-        return -np.log(np.diag(lower)).sum() - 0.5 * np.log(total) - 0.5 * (z @ z - (one @ z) ** 2 / total)
-
-    @staticmethod
-    def _solve(k, noise, y):
-        """Inverse covariance, its row sums and their total, the offset (flat prior) and the weights of the data."""
-        lower, _ = lapack.dpotrf(k + noise ** 2 * np.eye(len(y)), lower=1)
-        inv, _ = lapack.dpotri(lower, lower=1)
-        inv = np.tril(inv) + np.tril(inv, -1).T
-        ones = inv.sum(0)
-        total = ones.sum()
-        offset = ones @ y / total
-        return inv, ones, total, offset, inv @ (y - offset)
+    def _solve(self, data, y, settings):
+        """For each setting: factor of the covariance, whitened ones and data, the offset (flat prior), the total weight and the evidence."""
+        k, y = self._kernels(data, data, settings), self._tensor(y)
+        k.diagonal(dim1=1, dim2=2).add_(self._tensor(settings[:, -1])[:, None] ** 2)
+        lower = torch.linalg.cholesky(k)
+        both = torch.linalg.solve_triangular(lower, torch.stack([torch.ones_like(y), y], 1).expand(len(k), -1, -1), upper=False)
+        one, z = both[..., 0], both[..., 1]
+        total = (one ** 2).sum(1)
+        offset = (one * z).sum(1) / total
+        z = z - offset[:, None] * one
+        evidence = -lower.diagonal(dim1=1, dim2=2).log().sum(1) - 0.5 * total.log() - 0.5 * (z ** 2).sum(1)
+        return lower, one, z, offset, total, evidence
 
     def fit(self, x, numbers, y):
         self.center, self.spread = numbers.mean(0), np.maximum(numbers.std(0), 0.05)
         self.data = self._inputs(x, numbers)
         some = self.rng.permutation(len(y))[:self.subset]
-        part = [d[some] for d in self.data]
-        evidence = np.array([self._evidence(k, s[-1], y[some]) for k, s in zip(self._kernels(part, part, self.setting), self.setting)])
+        part = [d[torch.as_tensor(some, device=self.device)] for d in self.data]
+        evidence = torch.cat([self._solve(part, y[some], s)[-1] for s in np.array_split(self.setting, -(-len(self.setting) // 32))]).cpu().numpy()
         best = np.argsort(-evidence)[:self.keep]                    # the rest carries little weight
         self.p = np.exp(evidence[best] - evidence.max())
         self.p /= self.p.sum()
         self.best = self.setting[best]
-        self.solved = [self._solve(k, s[-1], y) for k, s in zip(self._kernels(self.data, self.data, self.best), self.best)]
+        self.solved = self._solve(self.data, y, self.best)[:-1]
         return self
+
+    def _predict(self, z):
+        """For each setting: mean, whitened covariance with the data, and what the unknown offset adds to the variance."""
+        lower, one, y, offset, total = self.solved
+        v = torch.linalg.solve_triangular(lower, self._kernels(self.data, z, self.best), upper=False)
+        return offset[:, None] + torch.einsum("sij,si->sj", v, y), v, (1 - torch.einsum("sij,si->sj", v, one)) / total[:, None].sqrt()
 
     def predict(self, x, numbers):
         """Mean and standard deviation at each design."""
         if len(x) > 1000:
             parts = [self.predict(x[i:i + 1000], numbers[i:i + 1000]) for i in range(0, len(x), 1000)]
             return tuple(np.concatenate(p) for p in zip(*parts))
-        mean, var = [], []
-        for k, s, (inv, ones, total, offset, alpha) in zip(self._kernels(self._inputs(x, numbers), self.data, self.best), self.best, self.solved):
-            ki = k @ inv
-            mean.append(offset + k @ alpha)
-            var.append((s[::2] ** 2).sum() - (ki * k).sum(1) + (1 - k @ ones) ** 2 / total)
-        mean, var = np.array(mean), np.array(var).clip(1e-8)
-        m = self.p @ mean
-        return m, np.sqrt(self.p @ (var + (mean - m) ** 2))
+        mean, v, rest = self._predict(self._inputs(x, numbers))
+        size, p = self._tensor((self.best[:, ::2] ** 2).sum(1)), self._tensor(self.p)
+        var = (size[:, None] - (v ** 2).sum(1) + rest ** 2).clamp_(min=1e-8)
+        m = p @ mean
+        return m.cpu().numpy(), (p @ (var + (mean - m) ** 2)).sqrt().cpu().numpy()
 
     def sample(self, x, numbers, n, rng):
         """n joint samples at all designs, shape (n, len(x))."""
-        z, out = self._inputs(x, numbers), []
-        for c, k, own, s, (inv, ones, total, offset, alpha) in zip(rng.multinomial(n, self.p), self._kernels(z, self.data, self.best),
-                                                                   self._kernels(z, z, self.best), self.best, self.solved):
-            if c:
-                rest = 1 - k @ ones
-                cov = own - k @ inv @ k.T + np.outer(rest, rest) / total + (s[-1] ** 2 + 1e-6) * np.eye(len(x))
-                out.append(offset + k @ alpha + rng.normal(size=(c, len(x))) @ np.linalg.cholesky(cov).T)
-        return np.concatenate(out)
+        z = self._inputs(x, numbers)
+        (mean, v, rest), own = self._predict(z), self._kernels(z, z, self.best)
+        cov = own - v.mT @ v + rest[:, :, None] * rest[:, None]
+        cov.diagonal(dim1=1, dim2=2).add_(self._tensor(self.best[:, -1])[:, None] ** 2 + 1e-6)
+        mean, factor = mean.cpu().numpy(), torch.linalg.cholesky(cov).cpu().numpy()
+        return np.concatenate([m + rng.normal(size=(c, len(x))) @ f.T for c, m, f in zip(rng.multinomial(n, self.p), mean, factor) if c])
 
 
 def crossover(P, n, rng):
@@ -197,16 +198,17 @@ class Search:
     """
 
     def __init__(self, seed=0, tests=(QUICK, MIDDLE, FULL), counts=(400, 20, 2), first=50, warmup=800, batch=(25, 200), variants=500, depth=6, parents=100,
-                 redrawn=0.6, unscreened=0.3, memory=1500, stiffness=None, estimate=None):
+                 redrawn=0.6, unscreened=0.3, memory=1500, stiffness=None, estimate=None, device="cpu"):
         if stiffness is None:
             from .stiffness import youngs_modulus as stiffness, fast_modulus as estimate
         self.tests, self.counts, self.first, self.warmup, self.batch = tests, counts, first, warmup, batch
         self.variants, self.depth, self.parents, self.redrawn, self.unscreened, self.memory = variants, depth, parents, redrawn, unscreened, memory
-        self.seed, self.rng, self.modulus, self.estimate = seed, np.random.default_rng([seed, 11]), stiffness, estimate or stiffness
+        self.device, self.seed, self.rng, self.modulus, self.estimate = device, seed, np.random.default_rng([seed, 11]), stiffness, estimate or stiffness
         self.x, self.e = np.empty((0, K), np.uint8), np.empty(0)    # tested designs and their stiffness
         self.t = np.empty((0, len(tests)))                          # log toughness in every test, NaN if not done
         self.seen, self.order = set(), []
         self.ratio = [None] * len(tests)                            # models of the log ratio of each test to the one before
+        self.belief = np.empty(0)                                   # expected full result of each design
 
     # ---- what is known -------------------------------------------------------------------------------------------------------------
     @staticmethod
@@ -220,6 +222,12 @@ class Search:
         mean, sd = self.ratio[level].predict(x, self._numbers(x, e, before))
         return before + mean, sd
 
+    def _draw(self, level, x, e, before, value, sd, n=64):
+        """Joint samples of the same, one per row."""
+        if self.ratio[level] is None:
+            return value + sd * self.rng.normal(size=(n, len(x)))
+        return before + self.ratio[level].sample(x, self._numbers(x, e, before), n, self.rng)
+
     def _correct(self, x, e, value, level=0):
         """Expected log toughness in the full test, given the one in test `level`."""
         for higher in range(level + 1, len(self.tests)):
@@ -227,11 +235,15 @@ class Search:
         return value
 
     def _believed(self):
-        """Expected log toughness of every tested design in the full test, from the best test it had."""
-        mean = self.t[:, 0]
-        for level in range(1, len(self.tests)):
-            mean = np.where(np.isnan(self.t[:, level]), self._step(level, self.x, self.e, mean)[0], self.t[:, level])
-        return mean
+        """Expected log toughness of every tested design in the full test, from the best test it had. Kept until a model of a ratio changes."""
+        new = slice(len(self.belief), None)
+        x, e, t = self.x[new], self.e[new], self.t[new]
+        if len(x):
+            mean = t[:, 0]
+            for level in range(1, len(self.tests)):
+                mean = np.where(np.isnan(t[:, level]), self._step(level, x, e, mean)[0], t[:, level])
+            self.belief = np.r_[self.belief, mean]
+        return self.belief
 
     @property
     def results(self):
@@ -258,10 +270,17 @@ class Search:
         if level:
             done = ~np.isnan(self.t[:, level])
             x, e, before = self.x[done], self.e[done], self.t[done, level - 1]
-            self.ratio[level] = Model.of_ratio(seed=self.seed + level).fit(x, self._numbers(x, e, before), self.t[done, level] - before)
+            self.ratio[level] = None
+            self.ratio[level] = Model.of_ratio(seed=self.seed + level, device=self.device).fit(x, self._numbers(x, e, before), self.t[done, level] - self._step(level, x, e, before)[0])
+            self.belief = np.empty(0)
+
+    def _start(self):
+        """The first quick tests."""
+        yield random_designs(self.first, self.rng)
 
     def __iter__(self):
-        yield self._ask(0, self._add(random_designs(self.first, self.rng)))
+        for x in self._start():
+            yield self._ask(0, self._add(x))
         goal = self.warmup
         while True:
             while len(self.x) < goal:
@@ -282,21 +301,29 @@ class Search:
                     new.append(b)
         return np.concatenate([np.array(new, np.uint8).reshape(-1, K), offspring(P, F, n - len(new), seen, self.rng)])
 
-    def _screen(self, n):
-        """n variants of the best designs: a few at random, the others chosen from many by their predicted toughness."""
-        known = np.c_[self.e, np.exp(self._believed())]
+    def _lessons(self, known):
+        """What the model learns from: designs, stiffness, log toughness in the first test, (stiffness, expected full result); and the
+        expected results that new designs have to beat."""
         rows = np.arange(len(known))
         if len(rows) > self.memory:
             rows = np.union1d(best_first(known)[:self.memory * 2 // 3], rows[-self.memory // 3:])
-        X, E, y, known, seen = self.x[rows], self.e[rows], self.t[rows, 0], known[rows], set(self.seen)
+        return self.x[rows], self.e[rows], self.t[rows, 0], known[rows], known[rows]
+
+    def _candidates(self, front):
+        """Untested designs that need no breeding: bits, stiffness, expected full result, expected growth."""
+        return np.empty((0, K), np.uint8), np.empty(0), np.empty(0), np.empty(0)
+
+    def _screen(self, n):
+        """n variants of the best designs: a few at random, the others chosen from many by their predicted toughness."""
+        (X, E, y, known, front), seen = self._lessons(np.c_[self.e, np.exp(self._believed())]), set(self.seen)
         best = best_first(known)[:self.parents]
         free = self._variants(X[best], known[best], round(self.unscreened * n), seen)
         n -= len(free)
         numbers = self._numbers(X, E)
         trend = np.c_[np.ones(len(y)), numbers, numbers ** 2]
         rest = y - trend @ np.linalg.lstsq(trend, y, rcond=None)[0]
-        model = Model.of_toughness(seed=self.seed).fit(X, numbers, y - rest + rest.clip(-0.8))      # hopeless designs must not dominate the fit
-        x, e, mean, gain = X[:0], E[:0], E[:0], E[:0]
+        model = Model.of_toughness(seed=self.seed, device=self.device).fit(X, numbers, y - rest + rest.clip(-0.8))      # hopeless designs must not dominate the fit
+        x, e, mean, gain = self._candidates(front)
         for _ in range(self.depth):                                 # breed the best designs, tested or not
             f = np.r_[known, np.c_[e, np.exp(mean)]]
             best = best_first(f)[:self.parents]
@@ -304,13 +331,13 @@ class Search:
             ne = self.estimate(expand(new))
             quick, sd = model.predict(new, self._numbers(new, ne))
             nm = self._correct(new, ne, quick)
-            x, e, mean, gain = np.concatenate([x, new]), np.r_[e, ne], np.r_[mean, nm], np.r_[gain, expected_growth(ne, nm, sd, known)]
+            x, e, mean, gain = np.concatenate([x, new]), np.r_[e, ne], np.r_[mean, nm], np.r_[gain, expected_growth(ne, nm, sd, front)]
             best = np.argsort(-gain, kind="stable")[:4 * n]
             x, e, mean, gain = x[best], e[best], mean[best], gain[best]
         x, e = x[:2 * n], e[:2 * n]
         draw = model.sample(x, self._numbers(x, e), 64, self.rng)
         quick = draw.mean(0)
-        return np.concatenate([x[_best_batch(e, draw + self._correct(x, e, quick) - quick, known, n)], free])
+        return np.concatenate([x[_best_batch(e, draw + self._correct(x, e, quick) - quick, front, n)], free])
 
     def _choose(self, level, n):
         """The n designs whose next better test is expected to make the verified front grow most."""
@@ -320,11 +347,7 @@ class Search:
         mean = self._correct(x, e, value, level)
         some = np.argsort(-expected_growth(e, mean, sd, front), kind="stable")[:max(10 * n, 200)]
         rows, x, e, before, value, mean, sd = rows[some], x[some], e[some], before[some], value[some], mean[some], sd[some]
-        if self.ratio[level] is None:
-            draw = value + sd * self.rng.normal(size=(64, len(rows)))
-        else:
-            draw = before + self.ratio[level].sample(x, self._numbers(x, e, before), 64, self.rng)
-        return rows[_best_batch(e, draw + mean - value, front, n)]
+        return rows[_best_batch(e, self._draw(level, x, e, before, value, sd) + mean - value, front, n)]
 
 
 def _best_batch(e, log_toughness, front, n):

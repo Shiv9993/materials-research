@@ -3,6 +3,7 @@
     python benchmarks/composites.py nsga2 --seeds 0 1 2 3                               # MIT's modified NSGA-II, 20,000 simulations each
     python benchmarks/composites.py nmo --seeds 0 1 2 3                                 # MIT's network-guided search (NMO)
     python benchmarks/composites.py ours --seeds 0 1 2 3 4 5 6 7 8 9 --processes 4      # this package, for the work of 300 full simulations
+    python benchmarks/composites.py ours --seeds 10 11 12 13 14 15 16 17 18 19 --alone  # the same, one search at a time, for the elapsed time
     python benchmarks/composites.py summary                  # simulation work each method needs to reach the others' results
     python benchmarks/composites.py library                  # simulates the best designs of all runs again on the CPU -> models/composites.npz
 
@@ -235,22 +236,27 @@ def nmo_seeds(seeds, part, device, budget, hours):
         say(f"{name} finished: " + ", ".join(f"{int(r[0])}: {r[3] / 1e15:.4f}" for r in g[np.isin(g[:, 0], [10, 50, 100, 200, 500, 1000, 1500, 2000, 2500, 3000, 4000, 5000]) | (np.arange(len(g)) == len(g) - 1)]))
 
 
-def ours(seeds, part, device, budget, hours):
+def ours(seeds, part, device, budget, hours, alone=False):
+    """The planner. With `alone`, one search after another has the GPU for itself, so that its elapsed time means something."""
     from matengine.composites.planner import MIDDLE, QUICK, Search
-    begin, last, lab = time.time(), [time.time()], Lab(device)
-    searches = {f"ours {s}": Search(s, stiffness=lambda p: youngs_modulus(p, M, device=f"cuda:{device}"), estimate=fast_modulus) for s in seeds}
+    begin, last, lab, gpu, tracks = time.time(), [time.time()], Lab(device), f"cuda:{device}", {}
     for test in (QUICK, MIDDLE, FULL):
         check(lab.tester(test), test)
 
+    def save():
+        save_tracks({k: v for k, v in tracks.items() if v.curve}, OUT / f"ours_{'alone_' * alone}{part}.npz")
+
     def report(name, track):
-        say(f"{name}: {track.count(FULL)} full simulations, all work {track.spent():.1f}, hypervolume {track.curve[-1][3] / 1e15:.4f}e15, {(time.time() - begin) / 60:.0f} min")
+        row = track.curve[-1]
+        say(f"{name}: {track.count(FULL)} full simulations, all work {track.spent():.1f}, hypervolume {row[3] / 1e15:.4f}e15, {row[4]:.0f} s, planning {row[5]:.0f} s")
         if time.time() - last[0] > 300:
             last[0] = time.time()
-            save_tracks({k: v for k, v in tracks.items() if v.curve}, OUT / f"ours_{part}.npz")
+            save()
 
-    tracks = {}
-    lab.race(searches, lambda n, t: tracks.setdefault(n, t) is None or t.spent() >= budget or time.time() - begin > hours * 3600, report)
-    save_tracks(tracks, OUT / f"ours_{part}.npz")
+    for group in [[s] for s in seeds] if alone else [seeds]:
+        searches = {f"ours {s}": Search(s, stiffness=lambda p: youngs_modulus(p, M, device=gpu), estimate=lambda p: fast_modulus(p, M, gpu), device=gpu) for s in group}
+        lab.race(searches, lambda n, t: tracks.setdefault(n, t) is None or t.spent() >= budget or time.time() - begin > hours * 3600, report)
+    save()
 
 
 def saved():
@@ -389,6 +395,7 @@ def main():
     ap.add_argument("--hours", type=float, default=8.0, help="stop and save after this time")
     ap.add_argument("--gpus", type=int, default=2)
     ap.add_argument("--processes", type=int, default=None, help="share the seeds of nmo or ours among this many processes (default: one per GPU)")
+    ap.add_argument("--alone", action="store_true", help="for ours: one search at a time on each GPU, to measure elapsed time")
     a = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     if a.task in ("summary", "library"):
@@ -399,7 +406,8 @@ def main():
     else:
         task, budget = (nmo_seeds, 5000) if a.task == "nmo" else (ours, 300)
         n = min(a.processes or a.gpus, len(a.seeds))
-        jobs = [context.Process(target=task, args=(a.seeds[i::n], i, i % a.gpus, a.budget or budget, a.hours)) for i in range(n)]
+        more = {"alone": a.alone} if a.task == "ours" else {}
+        jobs = [context.Process(target=task, args=(a.seeds[i::n], i, i % a.gpus, a.budget or budget, a.hours), kwargs=more) for i in range(n)]
     for j in jobs:
         j.start()
     for j in jobs:
