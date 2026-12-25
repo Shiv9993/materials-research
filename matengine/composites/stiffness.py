@@ -69,6 +69,8 @@ def youngs_modulus(patterns, material=Material(), tiles=2, device="cpu", batch=2
             couple = block(layers[j], 0, 4)
         diag = (diag + diag.mT) / 2
     # Last row: y displacement 1, x free. The reaction is the y-force on the upper grip.
-    a = torch.cholesky_solve(rhs[:, x] - diag[:, x][:, :, y].sum(2, keepdim=True), torch.linalg.cholesky(diag[:, x][:, :, x]))
+    lower = torch.linalg.cholesky(diag[:, x][:, :, x])
+    a = torch.linalg.solve_triangular(lower, rhs[:, x] - diag[:, x][:, :, y].sum(2, keepdim=True), upper=False)
+    a = torch.linalg.solve_triangular(lower.mT, a, upper=True)
     force = (diag[:, y][:, :, x] @ a).sum((1, 2)) + diag[:, y][:, :, y].sum((1, 2)) - rhs[:, y].sum((1, 2))
     return (force * scale * ny / nx).cpu().numpy()

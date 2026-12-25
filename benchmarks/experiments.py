@@ -1,6 +1,6 @@
 """How many real experiments does it take to find the best materials? The benchmark of Liang et al. (npj Comput. Mater. 2021).
 
-    python benchmarks/experiments.py p3ht --repeats 50       # one dataset
+    python benchmarks/experiments.py p3ht --workers 4        # one dataset
     python benchmarks/experiments.py summary                 # table from the saved runs
 
 Pool-based: each planner starts from the same two random experiments and may only pick rows that were really measured. The score is the
@@ -14,6 +14,7 @@ import os
 import random
 import sys
 import time
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 for v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
@@ -30,7 +31,7 @@ from matengine.lab.experiments import ROOT5, ExperimentPlanner  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "results" / "lab"
 MAXIMISE = {"crossed_barrel", "p3ht", "autoam"}
-CYCLES = {"agnp": 90, "autoam": 60, "crossed_barrel": 280, "p3ht": 130, "perovskite": 60}
+CYCLES = {"agnp": 90, "autoam": 60, "crossed_barrel": 250, "p3ht": 130, "perovskite": 60}
 DEVELOPMENT = ("p3ht", "agnp")                                      # used to choose the exploration weight of our planner
 SEEDS = [4295, 8508, 326, 3135, 1549, 2528, 1274, 6545, 5971, 6269, 2422, 4287, 9320, 4932, 951, 4304, 1745, 5956, 7620, 4545, 6003,
          9885, 5548, 9477, 30, 8992, 7559, 5034, 9071, 6437, 3389, 9816, 8617, 3712, 3626, 1660, 3309, 2427, 9872, 938, 5156, 7409,
@@ -171,13 +172,16 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("dataset", choices=[*CYCLES, "summary"])
     ap.add_argument("--repeats", type=int, default=50)
+    ap.add_argument("--workers", type=int, default=1)
     a = ap.parse_args()
     if a.dataset == "summary":
         return summary()
     curves = {}
     for k in PLANNERS:
         start = time.time()
-        curves[k] = np.stack([run(a.dataset, k, s, CYCLES[a.dataset]) for s in SEEDS[:a.repeats]])
+        with ProcessPoolExecutor(a.workers) as pool:
+            jobs = [pool.submit(run, a.dataset, k, s, CYCLES[a.dataset]) for s in SEEDS[:a.repeats]]
+            curves[k] = np.stack([j.result() for j in jobs])
         curves[f"seconds {k}"] = time.time() - start
         print(f"{a.dataset} {k}: mean {needed(curves[k]).mean():.1f} experiments, {time.time() - start:.0f} s", flush=True)
         OUT.mkdir(parents=True, exist_ok=True)

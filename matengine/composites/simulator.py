@@ -27,11 +27,11 @@ class Material:
     stiffness: tuple = (1.0091e6, 2.6613e9, 0.5642e9)               # Young's modulus seen by the stiffness test
     modulus: tuple = (1.0e6, 1.0e9, 0.212e9)                        # Young's modulus seen by the toughness test
     poisson: tuple = (0.45, 0.3, 0.35)
-    strength: tuple = (1e6, 3e6, 3e7)                               # strain-energy density at which an element fails, J/m3
+    strength: tuple = (1e5, 6.16e6, 8.1e7)                          # strain-energy density at which an element fails, J/m3
     damping: float = 1e6                                            # 1/s
     density: float = 1180.0                                         # kg/m3
     rate: float = 20.0                                              # strain per second
-    courant: float = 0.6
+    courant: float = 0.742                                          # gives the paper's time step of 1e-7 s
     limit: float = 0.3                                              # largest strain simulated
 
     def lame(self, moduli):
@@ -66,6 +66,14 @@ def specimen(pattern, tiles=(4, 5), notch=True):
 
 
 WIDTH = 256                                                         # work-array width; fixed so that the compiler can vectorise
+
+
+def half_specimen(pattern, rows=20, cols=80, notch=40):
+    """A miniature of the notched specimen: the upper half only, held at its symmetry plane, `rows` high and `cols` wide."""
+    m = np.roll(upsample(pattern), 1, 0)                            # the first row lies on the mirror plane between two tiles
+    m = np.tile(m, (-(-rows // S), -(-cols // S)))[:rows, :cols].copy()
+    m[0, :notch] = VOID
+    return m
 
 
 @njit(fastmath=True, error_model="numpy", inline="always")

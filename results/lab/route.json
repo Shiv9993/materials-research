@@ -1,0 +1,48 @@
+{
+ "arrays": 115,
+ "contacts per array": 105,
+ "paper's planner, best noise level": 0.1,
+ "ours": {
+  "median length mm": 352.61,
+  "mean excess over optimum %": 0.0137,
+  "worst excess %": 0.33,
+  "optimal": 104
+ },
+ "paper's planner (noisy Dijkstra), tuned": {
+  "median length mm": 365.92,
+  "mean excess over optimum %": 3.9896,
+  "worst excess %": 9.702,
+  "optimal": 0
+ },
+ "paper's planner, noise 0.02": {
+  "median length mm": 379.9,
+  "mean excess over optimum %": 8.1585,
+  "worst excess %": 16.629,
+  "optimal": 0
+ },
+ "Dijkstra": {
+  "median length mm": 400.68,
+  "mean excess over optimum %": 14.2208,
+  "worst excess %": 28.689,
+  "optimal": 0
+ },
+ "Christofides": {
+  "median length mm": 417.55,
+  "mean excess over optimum %": 18.3099,
+  "worst excess %": 28.216,
+  "optimal": 0
+ },
+ "wasted travel removed %": {
+  "value": 99.66,
+  "interval_95": [
+   99.4,
+   99.87
+  ]
+ },
+ "path shorter than the paper's planner by %": 3.83,
+ "optimum, median length mm": 352.61,
+ "milliseconds per plan": {
+  "ours": 31.4,
+  "paper's planner, same machine": 73.0
+ }
+}

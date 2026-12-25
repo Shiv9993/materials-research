@@ -1,0 +1,37 @@
+{
+ "outline error 0.0 mm": {
+  "films": 1000,
+  "contacts": 3000,
+  "valid %": 100.0,
+  "outline overlap (IoU)": 1.0,
+  "milliseconds per film": 11.6
+ },
+ "outline error 0.1 mm": {
+  "films": 1000,
+  "contacts": 3000,
+  "valid %": 100.0,
+  "outline overlap (IoU)": 0.958,
+  "milliseconds per film": 11.6
+ },
+ "outline error 0.2 mm": {
+  "films": 1000,
+  "contacts": 3000,
+  "valid %": 99.57,
+  "outline overlap (IoU)": 0.917,
+  "milliseconds per film": 11.6
+ },
+ "outline error 0.3 mm": {
+  "films": 1000,
+  "contacts": 3000,
+  "valid %": 97.93,
+  "outline overlap (IoU)": 0.879,
+  "milliseconds per film": 11.9
+ },
+ "outline error 0.4 mm": {
+  "films": 1000,
+  "contacts": 3000,
+  "valid %": 94.53,
+  "outline overlap (IoU)": 0.843,
+  "milliseconds per film": 12.1
+ }
+}

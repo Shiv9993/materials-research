@@ -6,11 +6,9 @@ and writes the global state once.
 """
 import numpy as np
 
-from .simulator import PIXEL, VOID, Material, specimen
+from .simulator import N, PIXEL, VOID, Material, specimen
 
-NY, NX = 160, 200                                                   # elements
 TX, TY = 26, 27                                                     # nodes owned by a thread block
-BX, BY = -(-(NX + 1) // TX), -(-(NY + 1) // TY)
 
 SOURCE = """
 #define GX (TX + 4)
@@ -109,9 +107,15 @@ extern "C" __global__ void step(const float* __restrict__ u0, const float* __res
 class ToughnessTester:
     """Simulates designs in batches on one GPU. `run` returns toughness in J/m3; `submit`/`poll` allow a steady stream."""
 
-    def __init__(self, material=Material(), slots=128, every=200, drop=0.2, device=0):
+    def __init__(self, material=Material(), slots=128, every=200, drop=0.2, device=0, build=specimen):
         import cupy
+        if every % 2:
+            raise ValueError("`every` must be even")                # the state must end up in the buffer new designs are written to
         self.cp, self.device, self.slots, self.every, self.drop, self.material = cupy, cupy.cuda.Device(device), slots, every, drop, material
+        self.build = build                                          # pattern -> material map, rows along the pulling direction
+        NY, NX = build(np.ones((N, N), np.uint8)).shape
+        self.shape, BX = (NY, NX), -(-(NX + 1) // TX)
+        self.blocks = BX, -(-(NY + 1) // TY)
         mu, lam = material.lame(material.modulus)
         h = PIXEL / 2
         speed = np.sqrt((lam[:3] + 2 * mu[:3]).max() / material.density)
@@ -129,7 +133,7 @@ class ToughnessTester:
             self.mat, self.pull = cupy.full((slots, NY, NX), VOID, "u1"), cupy.zeros((slots, 2, BX), "f4")
             self.start = cupy.broadcast_to((cupy.arange(NY + 1, dtype="f4") * np.float32(material.rate * h))[:, None], (NY + 1, NX + 1)).copy()
         self.free, self.active, self.queue = list(range(slots)), {}, []
-        self.steps = 0                                              # design-steps simulated, for cost accounting
+        self.work = 0                                               # element-steps simulated, for cost accounting
 
     def submit(self, tag, pattern):
         self.queue.append((tag, pattern))
@@ -143,7 +147,7 @@ class ToughnessTester:
                 slots = [self.free.pop() for _ in range(take)]
                 jobs, self.queue = self.queue[:take], self.queue[take:]
                 where = cp.asarray(slots)
-                self.mat[where] = cp.asarray(np.stack([specimen(p) for _, p in jobs]).astype(np.uint8))
+                self.mat[where] = cp.asarray(np.stack([self.build(p) for _, p in jobs]).astype(np.uint8))
                 self.u[0][where], self.v[0][where], self.v[0][where, 1] = 0, 0, self.start
                 for s, (tag, _) in zip(slots, jobs):
                     self.active[s] = [tag, 0, 0.0, 0.0, 0.0]        # tag, samples, area, peak, last stress
@@ -153,13 +157,11 @@ class ToughnessTester:
             index = cp.asarray(ids)
             self.pull.fill(0)
             for _ in range(q):
-                self.kernel((BX, BY, len(ids)), (TX + 4, TY + 4, 1), (self.u[0], self.v[0], self.u[1], self.v[1], self.mat, index, self.pull))
+                self.kernel((*self.blocks, len(ids)), (TX + 4, TY + 4, 1), (self.u[0], self.v[0], self.u[1], self.v[1], self.mat, index, self.pull))
                 self.u.reverse()
                 self.v.reverse()
-            if q % 2 and len(ids) < self.slots:
-                raise ValueError("`every` must be even")
             r = cp.asnumpy(self.pull).astype(float).sum(2)
-        self.steps += q * len(ids)
+        self.work += q * len(ids) * self.shape[0] * self.shape[1]
         done, de = [], self.material.rate * self.dt * q
         for s in ids:
             job = self.active[s]
