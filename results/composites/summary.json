@@ -1,0 +1,216 @@
+{
+ "targets, 1e15 N2/m4": {
+  "mean of NSGA-II after the work of 20000 simulations": 4.339,
+  "mean of NMO after the work of 1054 simulations": 3.926
+ },
+ "nsga2": {
+  "runs": 2,
+  "work per run": 20000.0,
+  "to reach the targets": {
+   "mean of NSGA-II after the work of 20000 simulations": {
+    "work": 19971.0,
+    "full simulations": 19971.0,
+    "seconds of planning": null
+   },
+   "mean of NSGA-II after the work of 20000 simulations, each run": [
+    14841.0,
+    null
+   ],
+   "mean of NMO after the work of 1054 simulations": {
+    "work": 8478.0,
+    "full simulations": 8478.0,
+    "seconds of planning": null
+   },
+   "mean of NMO after the work of 1054 simulations, each run": [
+    7021.0,
+    9238.0
+   ]
+  },
+  "hypervolume at work (mean, standard deviation)": {
+   "10": [
+    1.199,
+    0.066
+   ],
+   "20": [
+    1.23,
+    0.059
+   ],
+   "50": [
+    1.427,
+    0.058
+   ],
+   "100": [
+    1.7,
+    0.071
+   ],
+   "150": [
+    1.867,
+    0.03
+   ],
+   "200": [
+    1.912,
+    0.046
+   ],
+   "300": [
+    2.043,
+    0.054
+   ],
+   "500": [
+    2.155,
+    0.071
+   ],
+   "1000": [
+    2.538,
+    0.023
+   ],
+   "2000": [
+    2.809,
+    0.092
+   ],
+   "3000": [
+    3.127,
+    0.088
+   ],
+   "5000": [
+    3.509,
+    0.043
+   ],
+   "10000": [
+    4.079,
+    0.079
+   ],
+   "20000": [
+    4.339,
+    0.17
+   ]
+  }
+ },
+ "nmo": {
+  "runs": 4,
+  "work per run": 1053.5,
+  "to reach the targets": {
+   "mean of NSGA-II after the work of 20000 simulations": null,
+   "mean of NSGA-II after the work of 20000 simulations, each run": [
+    null,
+    127.5,
+    null,
+    null
+   ],
+   "mean of NMO after the work of 1054 simulations": {
+    "work": 1049.3,
+    "full simulations": 1155.0,
+    "seconds of planning": null
+   },
+   "mean of NMO after the work of 1054 simulations, each run": [
+    null,
+    127.5,
+    null,
+    null
+   ]
+  },
+  "hypervolume at work (mean, standard deviation)": {
+   "10": [
+    0.0,
+    0.0
+   ],
+   "20": [
+    1.465,
+    0.221
+   ],
+   "50": [
+    2.012,
+    0.277
+   ],
+   "100": [
+    2.432,
+    0.437
+   ],
+   "150": [
+    2.985,
+    0.936
+   ],
+   "200": [
+    3.301,
+    0.846
+   ],
+   "300": [
+    3.42,
+    0.839
+   ],
+   "500": [
+    3.752,
+    0.756
+   ],
+   "1000": [
+    3.917,
+    0.72
+   ]
+  }
+ },
+ "ours": {
+  "runs": 10,
+  "work per run": 296.4,
+  "to reach the targets": {
+   "mean of NSGA-II after the work of 20000 simulations": {
+    "work": 136.8,
+    "full simulations": 34.8,
+    "seconds of planning": 437
+   },
+   "mean of NSGA-II after the work of 20000 simulations, each run": [
+    187.4,
+    142.5,
+    null,
+    50.7,
+    127.1,
+    131.5,
+    148.7,
+    237.1,
+    143.8,
+    65.6
+   ],
+   "mean of NMO after the work of 1054 simulations": {
+    "work": 75.8,
+    "full simulations": 19.4,
+    "seconds of planning": 259
+   },
+   "mean of NMO after the work of 1054 simulations, each run": [
+    145.7,
+    63.0,
+    null,
+    50.7,
+    87.4,
+    69.5,
+    106.2,
+    98.6,
+    93.5,
+    65.6
+   ]
+  },
+  "hypervolume at work (mean, standard deviation)": {
+   "10": [
+    0.0,
+    0.0
+   ],
+   "20": [
+    2.755,
+    0.248
+   ],
+   "50": [
+    3.426,
+    0.224
+   ],
+   "100": [
+    4.18,
+    0.563
+   ],
+   "150": [
+    4.429,
+    0.545
+   ],
+   "200": [
+    4.582,
+    0.469
+   ]
+  }
+ }
+}

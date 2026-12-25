@@ -76,7 +76,7 @@ def composites():
         ax.plot(work, mean, color=color, lw=2.5, label=f"{label}, mean of {len(curves)} runs", solid_capstyle="round")
         if key == "nsga2":
             ax.axhline(mean[-1], color=MUTED, lw=1.5, ls=(0, (6, 4)), zorder=1)
-            ax.text(4.4, mean[-1], "target: NSGA-II after 20,000", color=MUTED, fontsize=9, va="bottom")
+            ax.text(1500, mean[-1] + .03, "NSGA-II's final level", color=MUTED, fontsize=9, va="bottom")
     ax.set_xscale("log")
     ax.set_xlim(4, 25000)
     ax.set_ylim(0)

@@ -253,48 +253,63 @@ def ours(seeds, part, device, budget, hours):
     save_tracks(tracks, OUT / f"ours_{part}.npz")
 
 
-def runs():
-    """{method: [(full simulations, all simulation work, hypervolume in 1e15, seconds of planning) after every batch]} of every saved run.
+def saved():
+    """(name, bits in the order they were tested, (stiffness, toughness), rows) of every saved run; rows: (full simulations, all work so far,
+    seconds of planning) after every batch.
 
     The unit of work is the average full simulation of the NSGA-II runs. Work is counted in element-steps, so that long simulations of tough
     designs and all cheaper tests count for what they cost.
     """
-    out, work = {"nsga2": [], "nmo": [], "ours": []}, []
-    for f in sorted(OUT.glob("nsga2_*.npz")):
-        d = np.load(f)
-        a = Archive()
-        a.add(np.unpackbits(d["x"], axis=1)[:, :55], d["f"])
-        n = np.arange(1, len(a.x) + 1)
-        out["nsga2"].append(np.c_[n, n, a.growth() / 1e15, np.full(len(n), np.nan)])
-        work.append(d["work"] / len(n))
-    unit = float(np.mean(work))
-    for f in sorted([*OUT.glob("nmo_*.npz"), *OUT.glob("ours_*.npz")]):
-        d = np.load(f)
-        for k in d.files:
-            if k.endswith(" curve"):
-                c = d[k]
-                out[k.split()[0]].append(np.c_[c[:, 0], (c[:, 1] + c[:, 2]) / unit, c[:, 3] / 1e15, c[:, 5] if c.shape[1] > 5 else np.full(len(c), np.nan)])
+    out, unit = [], np.mean([d["work"] / len(d["f"]) for d in map(np.load, sorted(OUT.glob("nsga2_*.npz")))])
+    for file in sorted(OUT.glob("nsga2_*.npz")):
+        d = np.load(file)
+        n = np.arange(1.0, len(d["f"]) + 1)
+        out.append((file.stem.replace("_", " "), d["x"], d["f"], np.c_[n, n, np.full(len(n), np.nan)]))
+    for file in sorted([*OUT.glob("nmo_*.npz"), *OUT.glob("ours_*.npz")]):
+        d = np.load(file)
+        for name in [k[:-6] for k in d.files if k.endswith(" curve")]:
+            c = d[name + " curve"]
+            out.append((name, d[name + " x"], d[name + " f"], np.c_[c[:, 0], (c[:, 1] + c[:, 2]) / unit, c[:, 5] if c.shape[1] > 5 else np.full(len(c), np.nan)]))
+    return [(name, np.unpackbits(x, axis=1)[:, :55], f, rows) for name, x, f, rows in out]
+
+
+def runs():
+    """{method: [(full simulations, all work, hypervolume in 1e15, seconds of planning) after every batch] of every run}"""
+    out = {"nsga2": [], "nmo": [], "ours": []}
+    for name, x, f, rows in saved():
+        archive = Archive()
+        archive.add(x, f)
+        out[name.split()[0]].append(np.c_[rows[:, :2], archive.growth()[rows[:, 0].astype(int) - 1] / 1e15, rows[:, 2]])
     return out
+
+
+def level(curve, work, column=2):
+    """Value of a growth curve once this much work is done."""
+    return np.r_[0.0, curve[:, column]][np.searchsorted(curve[:, 1], work, side="right")]
+
+
+def reach(curves, target):
+    """Work at which the mean of the curves reaches the target, or None if it does not while all runs last."""
+    work = np.unique(np.concatenate([c[:, 1] for c in curves]))
+    work = work[work <= min(c[-1, 1] for c in curves)]
+    good = np.mean([level(c, work) for c in curves], 0) >= target - 1e-12
+    return float(work[np.argmax(good)]) if good.any() else None
 
 
 def summary():
     """Mean hypervolume of all runs of a method against the work done, and the work at which that mean reaches each target."""
     data = {k: v for k, v in runs().items() if v}
-    level = lambda c, work, column=2: np.r_[0.0, c[:, column]][np.searchsorted(c[:, 1], work, side="right")]
     ends = {k: min(c[-1, 1] for c in v) for k, v in data.items()}   # all runs of a method have at least this much work
     targets = {f"mean of {name} after the work of {ends[k]:.0f} simulations": float(np.mean([level(c, ends[k]) for c in data[k]]))
                for k, name in (("nsga2", "NSGA-II"), ("nmo", "NMO")) if k in data}
     out = {"targets, 1e15 N2/m4": {k: round(v, 3) for k, v in targets.items()}}
     for k, curves in data.items():
-        work = np.unique(np.concatenate([c[:, 1] for c in curves]))
-        work = work[work <= ends[k]]
-        mean = np.mean([level(c, work) for c in curves], 0)
         row = out[k] = {"runs": len(curves), "work per run": round(ends[k], 1), "to reach the targets": {}}
         for name, target in targets.items():
-            hit = work[np.argmax(mean >= target - 1e-12)] if mean.max() >= target - 1e-12 else None
+            hit = reach(curves, target)
             alone = [next((r[1] for r in c if r[2] >= target), None) for c in curves]
             row["to reach the targets"][name] = None if hit is None else {
-                "work": round(float(hit), 1), "full simulations": round(float(np.mean([level(c, hit, 0) for c in curves])), 1),
+                "work": round(hit, 1), "full simulations": round(float(np.mean([level(c, hit, 0) for c in curves])), 1),
                 "seconds of planning": round(float(np.mean([level(c, hit, 3) for c in curves]))) if np.isfinite(curves[0][-1, 3]) else None}
             row["to reach the targets"][name + ", each run"] = [None if a is None else round(float(a), 1) for a in alone]
         row["hypervolume at work (mean, standard deviation)"] = {
@@ -305,15 +320,11 @@ def summary():
 
 
 def fronts():
-    """{run: (bits, (stiffness, toughness))} of the best trade-offs that each saved run ends with."""
+    """{run: (bits, (stiffness, toughness), [(work, rows of the best trade-offs at that time)])}, at the end of each run and, for the planner
+    of this package, after every batch of full tests."""
     out = {}
-    for name in sorted(OUT.glob("*_*.npz")):
-        if name.name.startswith(("nsga2_", "nmo_", "ours_")):
-            d = np.load(name)
-            pairs = [(name.stem.replace("_", " "), "x", "f")] if "x" in d.files else [(k[:-2], k, k[:-1] + "f") for k in d.files if k.endswith(" x") and "tested" not in k]
-            for run, x, f in pairs:
-                best = np.flatnonzero(rank_and_crowding(d[f])[0] == 0)
-                out[run] = np.unpackbits(d[x][best], axis=1)[:, :55], d[f][best]
+    for name, x, f, rows in saved():
+        out[name] = x, f, [(work, np.flatnonzero(rank_and_crowding(f[:int(n)])[0] == 0)) for n, work, _ in (rows if name.startswith("ours") else rows[-1:])]
     return out
 
 
@@ -326,38 +337,48 @@ def library():
 
     A search picks designs whose simulation went well, so some of them owe their place to luck. The second value shows how much.
     """
-    runs, file = fronts(), OUT / "second.npz"
-    again = {}
+    data, file, again = fronts(), OUT / "second.npz", {}
     if file.exists():
         with np.load(file) as d:
             again = {b.tobytes(): t for b, t in zip(np.unpackbits(d["x"], axis=1)[:, :55], d["toughness"])}
-    new = [b for b in {b.tobytes(): b for x, _ in runs.values() for b in x}.values() if b.tobytes() not in again]
+    new = {x[i].tobytes(): x[i] for x, _, steps in data.values() for _, best in steps for i in best}
+    new = [b for k, b in new.items() if k not in again]
     with get_context("spawn").Pool() as pool:
         for n, (b, t) in enumerate(zip(new, pool.imap(reference, new)), 1):
             again[b.tobytes()] = t
             if n % 20 == 0 or n == len(new):
                 say(f"{n} of {len(new)} designs simulated again")
                 np.savez_compressed(file, x=np.packbits(np.array([np.frombuffer(k, np.uint8) for k in again]), axis=1), toughness=np.array(list(again.values())))
-    x, f, source, change, table = [], [], [], [], {}
-    for run, (bits, first) in runs.items():
-        second = np.c_[first[:, 0], [again[b.tobytes()] for b in bits]]
-        table.setdefault(run.split()[0], []).append([hypervolume(first) / 1e15, hypervolume(second) / 1e15])
-        change.append(np.log(second[:, 1] / first[:, 1]))
-        x.append(bits)
-        f.append(np.minimum(first, second))                         # the library quotes the lower of the two values
-        source += [run.split()[0]] * len(bits)
-    x, f, source, change = np.concatenate(x), np.concatenate(f), np.array(source), np.concatenate(change)
-    out = {"change of toughness in the second simulation, median": round(float(np.median(np.abs(change))), 4),
-           "share of designs that change by more than 10 %": round(float(np.mean(np.abs(change) > 0.1)), 3),
-           "hypervolume, first and second simulation": {k: {"mean": np.mean(v, 0).round(3).tolist(), "each run": np.round(v, 3).tolist()} for k, v in table.items()}}
+    bits, values, source, change, first, second = [], [], [], [], {}, {}
+    for name, (x, f, steps) in data.items():
+        t = np.array([again.get(b.tobytes(), np.nan) for b in x])
+        for curves, v in ((first, f), (second, np.c_[f[:, 0], t])):
+            curves.setdefault(name.split()[0], []).append(np.array([[len(best), work, hypervolume(v[best]) / 1e15] for work, best in steps]))
+        best = steps[-1][1]
+        change.append(np.log(t[best] / f[best, 1]))
+        bits.append(x[best])
+        values.append(np.c_[f[best, 0], np.minimum(f[best, 1], t[best])])       # the library quotes the lower of the two values
+        source += [name.split()[0]] * len(best)
+    bits, values, source, change = np.concatenate(bits), np.concatenate(values), np.array(source), np.concatenate(change)
+    out = {"designs simulated twice": len(change), "median size of the change of toughness": round(float(np.median(np.abs(change))), 4),
+           "share that changes by more than 10 %": round(float(np.mean(np.abs(change) > 0.1)), 3), "hypervolume of the best designs, first and second simulation": {}}
+    for k in first:
+        out["hypervolume of the best designs, first and second simulation"][k] = {
+            n: [round(float(np.mean([level(c, min(n, c[-1, 1])) for c in curves[k]])), 3) for curves in (first, second)]
+            for n in ((50, 100, 150, 200, 300) if k == "ours" else (max(int(np.ceil(c[-1, 1])) for c in first[k]),))}
+    if "ours" in second:
+        out["work of the planner to reach the others' end, first and second simulation"] = {
+            k: [None if w is None else round(w, 1) for w in (reach(curves["ours"], np.mean([c[-1, 2] for c in curves[k]])) for curves in (first, second))]
+            for k in first if k != "ours"}
     (OUT / "second.json").write_text(json.dumps(out, indent=1) + "\n")
     print(json.dumps(out, indent=1))
-    keep = np.unique(x, axis=0, return_index=True)[1]
-    x, f, source = x[keep], f[keep], source[keep]
-    front = np.flatnonzero(rank_and_crowding(f)[0] == 0)
-    front = front[np.argsort(-f[front, 0])]
-    np.savez_compressed(OUT.parents[1] / "models" / "composites.npz", x=np.packbits(x[front], axis=1), stiffness=f[front, 0], toughness=f[front, 1], source=source[front])
-    say(f"library of {len(front)} designs, hypervolume {hypervolume(f) / 1e15:.3f}e15:", {str(k): int(v) for k, v in zip(*np.unique(source[front], return_counts=True))})
+    keep = np.unique(bits, axis=0, return_index=True)[1]
+    bits, values, source = bits[keep], values[keep], source[keep]
+    front = np.flatnonzero(rank_and_crowding(values)[0] == 0)
+    front = front[np.argsort(-values[front, 0])]
+    np.savez_compressed(OUT.parents[1] / "models" / "composites.npz", x=np.packbits(bits[front], axis=1), stiffness=values[front, 0], toughness=values[front, 1],
+                        source=source[front])
+    say(f"library of {len(front)} designs, hypervolume {hypervolume(values) / 1e15:.3f}e15:", {str(k): int(v) for k, v in zip(*np.unique(source[front], return_counts=True))})
 
 
 def main():
