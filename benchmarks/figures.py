@@ -60,6 +60,27 @@ def experiments():
     fig.savefig(ROOT / "docs/img/experiments.png", bbox_inches="tight")
 
 
+def poses():
+    from mit_example import OUT, PROBE, segment, shape
+    from matengine.lab.contacts import is_valid
+    d = json.loads(OUT.read_text())
+    fig, axes = plt.subplots(1, 2, figsize=(7.2, 4.2), layout="constrained")
+    for ax, key, name in zip(axes, ("contacts of the network", "our contacts"), ("MIT's network", "ours")):
+        for p in d["panels"]:
+            film, x, y = shape(p["column"], p["row"], p["phase"]), 122 * p["column"] - 34, 122 * p["row"] - 34
+            ax.imshow(np.where(film, 1.0, np.nan), extent=(x, x + 200, y + 200, y), cmap="Greys", vmin=0, vmax=5.5, interpolation="nearest")
+            for c in p[key]:
+                good, s = is_valid(film, c, PROBE), segment(np.array(c))
+                ax.plot(x + s[[0, 2]], y + s[[1, 3]], color=BLUE if good else "#c62828", lw=1.6 if good else 2.2, ls="-" if good else (0, (2, .8)))
+        ax.set_xlim(0, 755)
+        ax.set_ylim(760, 0)
+        ax.axis("off")
+        ax.set_title(f"{'This work' if name == 'ours' else name}: {d[name]['invalid']} of {d[name]['contacts']} invalid", pad=8, fontsize=11)
+    lines = [plt.Line2D([], [], color=BLUE, lw=1.6, label="valid contact"), plt.Line2D([], [], color="#c62828", lw=2.2, ls=(0, (2, .8)), label="contact that leaves the film")]
+    fig.legend(handles=lines, frameon=False, loc="outside lower center", ncols=2)
+    fig.savefig(ROOT / "docs/img/contacts.png", bbox_inches="tight", pad_inches=0.08)
+
+
 def composites():
     from composites import runs
     data = runs()
@@ -96,5 +117,6 @@ if __name__ == "__main__":
     (ROOT / "docs/img").mkdir(parents=True, exist_ok=True)
     recipes()
     experiments()
+    poses()
     if (ROOT / "results/composites/summary.json").exists():
         composites()

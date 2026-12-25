@@ -90,8 +90,24 @@ The median success rate is about 86 % (read from their Fig. 4c), at 0.77 ms per 
 
 3,000 contacts on 1,000 films per column, 12 ms per film on one CPU core. This is slower than their network on its GPU.
 
-**Limit.** Their film images and network weights are on a server that refused this machine, so films and arrays here are synthetic, built to
-the paper's layout. The 86 % comes from real images. The two success rates are therefore not a like-for-like comparison.
+**Like for like.** The authors' repository contains a picture of their network's answers on 36 example shapes made by their own formula, from
+round to star-shaped. `benchmarks/mit_example.py` reads shapes and contacts from that picture, runs our method on the same shapes and
+applies their rule to both: a contact is valid if every pixel under the probe lies on the film.
+
+| 36 example shapes of the authors, 108 contacts | ours | their network |
+|---|---|---|
+| Contacts that leave the film | **0** | 27 (24 of them by more than two pixels) |
+| Pairs of contacts that cross each other | **0 of 108** | 28 of 108 |
+| Film within 0.6 mm of a contact | **40 %** | 30 % |
+
+![Contacts of MIT's network and of this work on the authors' example shapes](img/contacts.png)
+
+On 3,600 random versions of these shapes, 0 of our 10,800 contacts are invalid. This holds by construction as long as the outline of the film
+is known exactly; the table before shows what happens when it is not.
+
+**Limits.** Their film images and network weights are on a server that refused this machine, so the films in the first table are synthetic and
+the network could not be run again. The star shapes are an extreme test: on real films their network succeeds more often (about 86 %).
+Reading contacts from a picture is accurate to about half a pixel; a second reading gave 28 invalid contacts instead of 27.
 
 ### Choosing the next experiment
 

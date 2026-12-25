@@ -1,4 +1,5 @@
 """Self-driving-lab parts: routes, proof of optimality, contact placement, experiment planning."""
+import json
 from itertools import permutations
 from pathlib import Path
 
@@ -61,6 +62,18 @@ def test_contacts_are_inside_the_film_and_apart():
     for i in range(3):
         for j in range(i):
             assert contacts._segment_distance(ends[i], ends[j]) * 0.081 >= 0.4 - 1e-6
+
+
+def test_every_contact_is_valid_on_the_authors_example_shapes(monkeypatch):
+    monkeypatch.syspath_prepend(ROOT / "benchmarks")
+    import mit_example
+    saved = json.loads(mit_example.OUT.read_text())
+    panels = [p for p in saved["panels"] if p["row"] in (0, 5)]
+    for p in panels:                                                # from round to star-shaped
+        film = mit_example.shape(p["column"], p["row"], p["phase"])
+        poses, _ = contacts.contact_poses(film, mit_example.MM)
+        assert len(poses) == 3 and all(contacts.is_valid(film, q, mit_example.PROBE) for q in poses)
+    assert mit_example.score(saved["panels"], "contacts of the network") == saved["MIT's network"]
 
 
 def test_no_contact_is_invented_when_the_probe_does_not_fit():
