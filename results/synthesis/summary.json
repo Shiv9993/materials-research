@@ -1,0 +1,834 @@
+{
+ "same training data as DiffSyn": {
+  "all test materials": {
+   "materials": 372,
+   "wsd": {
+    "ours": 0.3779,
+    "theirs": 0.4237,
+    "change_percent": -10.8,
+    "interval_95": [
+     -18.9,
+     -2.3
+    ]
+   },
+   "crps": {
+    "ours": 0.1191,
+    "theirs": 0.1288,
+    "change_percent": -7.6,
+    "interval_95": [
+     -14.4,
+     -0.5
+    ]
+   },
+   "f1": {
+    "ours": 0.804,
+    "theirs": 0.7609,
+    "change_percent": 5.7,
+    "interval_95": [
+     4.1,
+     7.3
+    ]
+   },
+   "err Si/Al": {
+    "ours": 13.8249,
+    "theirs": 13.769,
+    "change_percent": 0.4,
+    "interval_95": [
+     -18.0,
+     22.9
+    ]
+   },
+   "err Al/P": {
+    "ours": 0.1305,
+    "theirs": 0.0988,
+    "change_percent": 32.1,
+    "interval_95": [
+     6.6,
+     64.9
+    ]
+   },
+   "err Si/Ge": {
+    "ours": 1.0021,
+    "theirs": 0.8292,
+    "change_percent": 20.9,
+    "interval_95": [
+     -14.1,
+     67.3
+    ]
+   },
+   "err Si/B": {
+    "ours": 4.8982,
+    "theirs": 5.6051,
+    "change_percent": -12.6,
+    "interval_95": [
+     -47.9,
+     42.9
+    ]
+   },
+   "err Na/T": {
+    "ours": 0.0828,
+    "theirs": 0.0869,
+    "change_percent": -4.7,
+    "interval_95": [
+     -17.7,
+     11.0
+    ]
+   },
+   "err K/T": {
+    "ours": 0.0378,
+    "theirs": 0.0357,
+    "change_percent": 5.8,
+    "interval_95": [
+     -11.6,
+     32.1
+    ]
+   },
+   "err OH/T": {
+    "ours": 0.1185,
+    "theirs": 0.1226,
+    "change_percent": -3.3,
+    "interval_95": [
+     -19.3,
+     15.4
+    ]
+   },
+   "err F/T": {
+    "ours": 0.0718,
+    "theirs": 0.0918,
+    "change_percent": -21.7,
+    "interval_95": [
+     -34.2,
+     -8.9
+    ]
+   },
+   "err H2O/T": {
+    "ours": 20.4085,
+    "theirs": 24.4603,
+    "change_percent": -16.6,
+    "interval_95": [
+     -25.9,
+     -6.1
+    ]
+   },
+   "err sda1/T": {
+    "ours": 0.3526,
+    "theirs": 0.4016,
+    "change_percent": -12.2,
+    "interval_95": [
+     -25.6,
+     2.4
+    ]
+   },
+   "err cryst_temp": {
+    "ours": 13.1134,
+    "theirs": 14.3394,
+    "change_percent": -8.5,
+    "interval_95": [
+     -17.3,
+     0.7
+    ]
+   },
+   "err cryst_time": {
+    "ours": 122.89,
+    "theirs": 152.4476,
+    "change_percent": -19.4,
+    "interval_95": [
+     -30.9,
+     -7.9
+    ]
+   }
+  },
+  "zeolite and OSDA both known": {
+   "materials": 294,
+   "wsd": {
+    "ours": 0.3326,
+    "theirs": 0.3764,
+    "change_percent": -11.7,
+    "interval_95": [
+     -21.7,
+     -1.3
+    ]
+   },
+   "crps": {
+    "ours": 0.113,
+    "theirs": 0.1203,
+    "change_percent": -6.0,
+    "interval_95": [
+     -14.0,
+     2.4
+    ]
+   },
+   "f1": {
+    "ours": 0.8196,
+    "theirs": 0.7737,
+    "change_percent": 5.9,
+    "interval_95": [
+     4.2,
+     7.7
+    ]
+   },
+   "err Si/Al": {
+    "ours": 12.4317,
+    "theirs": 12.0471,
+    "change_percent": 3.2,
+    "interval_95": [
+     -19.8,
+     32.2
+    ]
+   },
+   "err Al/P": {
+    "ours": 0.1441,
+    "theirs": 0.1086,
+    "change_percent": 32.7,
+    "interval_95": [
+     7.6,
+     66.2
+    ]
+   },
+   "err Si/Ge": {
+    "ours": 1.0691,
+    "theirs": 0.8325,
+    "change_percent": 28.4,
+    "interval_95": [
+     -10.7,
+     81.8
+    ]
+   },
+   "err Si/B": {
+    "ours": 4.4441,
+    "theirs": 6.3048,
+    "change_percent": -29.5,
+    "interval_95": [
+     -54.1,
+     1.7
+    ]
+   },
+   "err Na/T": {
+    "ours": 0.0854,
+    "theirs": 0.0904,
+    "change_percent": -5.5,
+    "interval_95": [
+     -20.8,
+     13.5
+    ]
+   },
+   "err K/T": {
+    "ours": 0.0263,
+    "theirs": 0.025,
+    "change_percent": 5.4,
+    "interval_95": [
+     -15.1,
+     35.8
+    ]
+   },
+   "err OH/T": {
+    "ours": 0.1151,
+    "theirs": 0.123,
+    "change_percent": -6.5,
+    "interval_95": [
+     -24.5,
+     12.8
+    ]
+   },
+   "err F/T": {
+    "ours": 0.0712,
+    "theirs": 0.0908,
+    "change_percent": -21.6,
+    "interval_95": [
+     -35.5,
+     -7.3
+    ]
+   },
+   "err H2O/T": {
+    "ours": 17.4072,
+    "theirs": 21.5451,
+    "change_percent": -19.2,
+    "interval_95": [
+     -30.1,
+     -6.9
+    ]
+   },
+   "err sda1/T": {
+    "ours": 0.3332,
+    "theirs": 0.4174,
+    "change_percent": -20.2,
+    "interval_95": [
+     -35.0,
+     -4.0
+    ]
+   },
+   "err cryst_temp": {
+    "ours": 11.7775,
+    "theirs": 13.0281,
+    "change_percent": -9.6,
+    "interval_95": [
+     -19.8,
+     1.5
+    ]
+   },
+   "err cryst_time": {
+    "ours": 125.5346,
+    "theirs": 159.9879,
+    "change_percent": -21.5,
+    "interval_95": [
+     -35.0,
+     -8.4
+    ]
+   }
+  },
+  "OSDA never seen in training": {
+   "materials": 63,
+   "wsd": {
+    "ours": 0.4826,
+    "theirs": 0.5364,
+    "change_percent": -10.0,
+    "interval_95": [
+     -26.0,
+     6.6
+    ]
+   },
+   "crps": {
+    "ours": 0.1298,
+    "theirs": 0.1513,
+    "change_percent": -14.2,
+    "interval_95": [
+     -27.9,
+     -0.8
+    ]
+   },
+   "f1": {
+    "ours": 0.7463,
+    "theirs": 0.7054,
+    "change_percent": 5.8,
+    "interval_95": [
+     1.6,
+     10.1
+    ]
+   },
+   "err Si/Al": {
+    "ours": 21.6413,
+    "theirs": 24.0412,
+    "change_percent": -10.0,
+    "interval_95": [
+     -46.5,
+     33.8
+    ]
+   },
+   "err Al/P": {
+    "ours": 0.0634,
+    "theirs": 0.0637,
+    "change_percent": -0.5,
+    "interval_95": [
+     -54.0,
+     333.8
+    ]
+   },
+   "err Si/Ge": {
+    "ours": 0.2803,
+    "theirs": 0.8543,
+    "change_percent": -67.2,
+    "interval_95": [
+     -91.0,
+     25.5
+    ]
+   },
+   "err Si/B": {
+    "ours": 6.8512,
+    "theirs": 2.9697,
+    "change_percent": 130.7,
+    "interval_95": [
+     -88.3,
+     962.3
+    ]
+   },
+   "err Na/T": {
+    "ours": 0.0648,
+    "theirs": 0.0755,
+    "change_percent": -14.1,
+    "interval_95": [
+     -35.5,
+     4.6
+    ]
+   },
+   "err K/T": {
+    "ours": 0.0157,
+    "theirs": 0.0128,
+    "change_percent": 22.5,
+    "interval_95": [
+     -66.9,
+     787.7
+    ]
+   },
+   "err OH/T": {
+    "ours": 0.1074,
+    "theirs": 0.1014,
+    "change_percent": 5.9,
+    "interval_95": [
+     -38.7,
+     79.0
+    ]
+   },
+   "err F/T": {
+    "ours": 0.0697,
+    "theirs": 0.098,
+    "change_percent": -28.8,
+    "interval_95": [
+     -53.5,
+     2.3
+    ]
+   },
+   "err H2O/T": {
+    "ours": 29.8129,
+    "theirs": 31.5561,
+    "change_percent": -5.5,
+    "interval_95": [
+     -28.0,
+     22.7
+    ]
+   },
+   "err sda1/T": {
+    "ours": 0.405,
+    "theirs": 0.3433,
+    "change_percent": 18.0,
+    "interval_95": [
+     -2.8,
+     60.0
+    ]
+   },
+   "err cryst_temp": {
+    "ours": 16.8636,
+    "theirs": 18.1557,
+    "change_percent": -7.1,
+    "interval_95": [
+     -25.7,
+     14.5
+    ]
+   },
+   "err cryst_time": {
+    "ours": 127.1315,
+    "theirs": 134.1553,
+    "change_percent": -5.2,
+    "interval_95": [
+     -21.2,
+     20.9
+    ]
+   }
+  },
+  "zeolite never seen in training": {
+   "materials": 18,
+   "wsd": {
+    "ours": 0.8125,
+    "theirs": 0.783,
+    "change_percent": 3.8,
+    "interval_95": [
+     -22.2,
+     49.0
+    ]
+   },
+   "crps": {
+    "ours": 0.1919,
+    "theirs": 0.1895,
+    "change_percent": 1.2,
+    "interval_95": [
+     -22.6,
+     28.6
+    ]
+   },
+   "f1": {
+    "ours": 0.7152,
+    "theirs": 0.7239,
+    "change_percent": -1.2,
+    "interval_95": [
+     -9.2,
+     7.9
+    ]
+   },
+   "err Si/Al": {
+    "ours": 29.4714,
+    "theirs": 27.2066,
+    "change_percent": 8.3,
+    "interval_95": [
+     -9.8,
+     87.8
+    ]
+   },
+   "err Al/P": {
+    "ours": 0.1528,
+    "theirs": 0.0695,
+    "change_percent": 120.0,
+    "interval_95": [
+     -38.4,
+     1048.5
+    ]
+   },
+   "err Si/Ge": {
+    "ours": 1.5083,
+    "theirs": 0.6943,
+    "change_percent": 117.2,
+    "interval_95": [
+     -32.9,
+     619.0
+    ]
+   },
+   "err Si/B": {
+    "ours": 4.7762,
+    "theirs": 4.1157,
+    "change_percent": 16.0,
+    "interval_95": [
+     -80.6,
+     369.8
+    ]
+   },
+   "err Na/T": {
+    "ours": 0.0929,
+    "theirs": 0.0591,
+    "change_percent": 57.2,
+    "interval_95": [
+     -4.2,
+     467.8
+    ]
+   },
+   "err K/T": {
+    "ours": 0.2987,
+    "theirs": 0.288,
+    "change_percent": 3.7,
+    "interval_95": [
+     2.4,
+     938.9
+    ]
+   },
+   "err OH/T": {
+    "ours": 0.2051,
+    "theirs": 0.1744,
+    "change_percent": 17.6,
+    "interval_95": [
+     -16.0,
+     200.3
+    ]
+   },
+   "err F/T": {
+    "ours": 0.0911,
+    "theirs": 0.0837,
+    "change_percent": 8.9,
+    "interval_95": [
+     -57.2,
+     178.6
+    ]
+   },
+   "err H2O/T": {
+    "ours": 34.9245,
+    "theirs": 44.0552,
+    "change_percent": -20.7,
+    "interval_95": [
+     -41.6,
+     3.4
+    ]
+   },
+   "err sda1/T": {
+    "ours": 0.4438,
+    "theirs": 0.2899,
+    "change_percent": 53.1,
+    "interval_95": [
+     8.3,
+     343.3
+    ]
+   },
+   "err cryst_temp": {
+    "ours": 22.1179,
+    "theirs": 22.8718,
+    "change_percent": -3.3,
+    "interval_95": [
+     -18.3,
+     31.0
+    ]
+   },
+   "err cryst_time": {
+    "ours": 71.9681,
+    "theirs": 94.2795,
+    "change_percent": -23.7,
+    "interval_95": [
+     -51.4,
+     24.3
+    ]
+   }
+  },
+  "every recipe from a paper not used in training or validation": {
+   "materials": 45,
+   "wsd": {
+    "ours": 0.7015,
+    "theirs": 0.7471,
+    "change_percent": -6.1,
+    "interval_95": [
+     -21.5,
+     10.8
+    ]
+   },
+   "crps": {
+    "ours": 0.1938,
+    "theirs": 0.2091,
+    "change_percent": -7.3,
+    "interval_95": [
+     -20.4,
+     6.1
+    ]
+   },
+   "f1": {
+    "ours": 0.6492,
+    "theirs": 0.6212,
+    "change_percent": 4.5,
+    "interval_95": [
+     -0.4,
+     10.3
+    ]
+   },
+   "err Si/Al": {
+    "ours": 24.2879,
+    "theirs": 20.3415,
+    "change_percent": 19.4,
+    "interval_95": [
+     -8.6,
+     81.3
+    ]
+   },
+   "err Al/P": {
+    "ours": 0.2197,
+    "theirs": 0.1604,
+    "change_percent": 36.9,
+    "interval_95": [
+     -7.1,
+     132.4
+    ]
+   },
+   "err Si/Ge": {
+    "ours": 0.6285,
+    "theirs": 0.7545,
+    "change_percent": -16.7,
+    "interval_95": [
+     -80.5,
+     189.4
+    ]
+   },
+   "err Si/B": {
+    "ours": 0.877,
+    "theirs": 1.6073,
+    "change_percent": -45.4,
+    "interval_95": [
+     -87.8,
+     332.7
+    ]
+   },
+   "err Na/T": {
+    "ours": 0.1051,
+    "theirs": 0.1258,
+    "change_percent": -16.4,
+    "interval_95": [
+     -38.6,
+     14.2
+    ]
+   },
+   "err K/T": {
+    "ours": 0.0359,
+    "theirs": 0.0243,
+    "change_percent": 48.0,
+    "interval_95": [
+     -8.6,
+     1942.1
+    ]
+   },
+   "err OH/T": {
+    "ours": 0.1517,
+    "theirs": 0.1747,
+    "change_percent": -13.2,
+    "interval_95": [
+     -33.9,
+     21.7
+    ]
+   },
+   "err F/T": {
+    "ours": 0.079,
+    "theirs": 0.0717,
+    "change_percent": 10.2,
+    "interval_95": [
+     -28.8,
+     77.2
+    ]
+   },
+   "err H2O/T": {
+    "ours": 56.5612,
+    "theirs": 55.9412,
+    "change_percent": 1.1,
+    "interval_95": [
+     -11.8,
+     20.8
+    ]
+   },
+   "err sda1/T": {
+    "ours": 0.736,
+    "theirs": 0.742,
+    "change_percent": -0.8,
+    "interval_95": [
+     -25.6,
+     33.5
+    ]
+   },
+   "err cryst_temp": {
+    "ours": 25.1241,
+    "theirs": 23.6955,
+    "change_percent": 6.0,
+    "interval_95": [
+     -12.6,
+     31.0
+    ]
+   },
+   "err cryst_time": {
+    "ours": 121.1565,
+    "theirs": 164.6041,
+    "change_percent": -26.4,
+    "interval_95": [
+     -42.7,
+     -1.4
+    ]
+   }
+  }
+ },
+ "ours also trained on the validation split": {
+  "all test materials": {
+   "materials": 372,
+   "wsd": {
+    "ours": 0.3635,
+    "theirs": 0.4237,
+    "change_percent": -14.2,
+    "interval_95": [
+     -22.6,
+     -5.3
+    ]
+   },
+   "crps": {
+    "ours": 0.1161,
+    "theirs": 0.1288,
+    "change_percent": -9.9,
+    "interval_95": [
+     -16.9,
+     -2.7
+    ]
+   },
+   "f1": {
+    "ours": 0.8078,
+    "theirs": 0.7609,
+    "change_percent": 6.2,
+    "interval_95": [
+     4.5,
+     7.9
+    ]
+   },
+   "err Si/Al": {
+    "ours": 13.0857,
+    "theirs": 13.769,
+    "change_percent": -5.0,
+    "interval_95": [
+     -22.4,
+     15.1
+    ]
+   },
+   "err Al/P": {
+    "ours": 0.1291,
+    "theirs": 0.0988,
+    "change_percent": 30.7,
+    "interval_95": [
+     6.1,
+     63.4
+    ]
+   },
+   "err Si/Ge": {
+    "ours": 0.8857,
+    "theirs": 0.8292,
+    "change_percent": 6.8,
+    "interval_95": [
+     -23.8,
+     46.7
+    ]
+   },
+   "err Si/B": {
+    "ours": 4.9207,
+    "theirs": 5.6051,
+    "change_percent": -12.2,
+    "interval_95": [
+     -41.3,
+     26.5
+    ]
+   },
+   "err Na/T": {
+    "ours": 0.0819,
+    "theirs": 0.0869,
+    "change_percent": -5.7,
+    "interval_95": [
+     -19.2,
+     10.6
+    ]
+   },
+   "err K/T": {
+    "ours": 0.0371,
+    "theirs": 0.0357,
+    "change_percent": 3.9,
+    "interval_95": [
+     -12.8,
+     27.6
+    ]
+   },
+   "err OH/T": {
+    "ours": 0.1198,
+    "theirs": 0.1226,
+    "change_percent": -2.3,
+    "interval_95": [
+     -18.0,
+     16.0
+    ]
+   },
+   "err F/T": {
+    "ours": 0.0709,
+    "theirs": 0.0918,
+    "change_percent": -22.8,
+    "interval_95": [
+     -34.4,
+     -10.5
+    ]
+   },
+   "err H2O/T": {
+    "ours": 19.9742,
+    "theirs": 24.4603,
+    "change_percent": -18.3,
+    "interval_95": [
+     -29.1,
+     -6.5
+    ]
+   },
+   "err sda1/T": {
+    "ours": 0.3515,
+    "theirs": 0.4016,
+    "change_percent": -12.5,
+    "interval_95": [
+     -25.6,
+     1.4
+    ]
+   },
+   "err cryst_temp": {
+    "ours": 13.3411,
+    "theirs": 14.3394,
+    "change_percent": -7.0,
+    "interval_95": [
+     -16.8,
+     3.6
+    ]
+   },
+   "err cryst_time": {
+    "ours": 121.0943,
+    "theirs": 152.4476,
+    "change_percent": -20.6,
+    "interval_95": [
+     -32.4,
+     -8.9
+    ]
+   }
+  }
+ }
+}
