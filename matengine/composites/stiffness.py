@@ -1,0 +1,74 @@
+"""Young's modulus of a microstructure by one exact linear solve (the paper relaxes an explicit solver for 10,000 steps instead).
+
+The specimen is Li et al.'s: 1x2 tiles, 40x80 elements, pulled along the long side with the sides free. The stiffness matrix is block
+tridiagonal over node rows, so a batch of designs is factorised row by row with batched Cholesky, on CPU or GPU.
+"""
+import numpy as np
+import torch
+
+from .simulator import S, Material, upsample
+
+
+def _element(lam, mu):
+    """8x8 stiffness of a square bilinear element (2x2 Gauss points); node order (0,0), (1,0), (0,1), (1,1), dofs x then y."""
+    k = np.zeros((8, 8))
+    d = np.array([[lam + 2 * mu, lam, 0], [lam, lam + 2 * mu, 0], [0, 0, mu]])
+    for s in (0.5 - 0.5 / 3 ** 0.5, 0.5 + 0.5 / 3 ** 0.5):
+        for t in (0.5 - 0.5 / 3 ** 0.5, 0.5 + 0.5 / 3 ** 0.5):
+            dx = np.array([-(1 - t), 1 - t, -t, t])
+            dy = np.array([-(1 - s), -s, 1 - s, s])
+            b = np.zeros((3, 8))
+            b[0, ::2], b[1, 1::2], b[2, ::2], b[2, 1::2] = dx, dy, dy, dx
+            k += b.T @ d @ b / 4
+    return k
+
+
+def youngs_modulus(patterns, material=Material(), tiles=2, device="cpu", batch=256):
+    """(n, 20, 20) patterns -> (n,) Young's moduli in Pa."""
+    patterns = np.asarray(patterns)
+    if patterns.ndim == 2:
+        return float(youngs_modulus(patterns[None], material, tiles, device)[0])
+    if len(patterns) > batch:
+        return np.concatenate([youngs_modulus(patterns[i:i + batch], material, tiles, device) for i in range(0, len(patterns), batch)])
+    mu, lam = material.lame(material.stiffness)
+    scale = mu.max()
+    ke = torch.tensor(np.stack([_element(l / scale, m / scale) for l, m in zip(lam, mu)]), dtype=torch.float64, device=device)
+    maps = torch.tensor(np.stack([upsample(p) for p in patterns]).astype(np.int64), device=device)
+    n, nx, ny = len(patterns), S, S * tiles
+    w = 2 * (nx + 1)
+    left = 2 * torch.arange(nx, device=device)[:, None]
+    low, high = left + torch.arange(4, device=device), left + torch.arange(4, device=device)      # dofs of an element in one node row
+    rows, cols = low[:, :, None].expand(nx, 4, 4), high[:, None, :].expand(nx, 4, 4)
+    index = (rows * w + cols).reshape(-1)
+
+    def block(e, a, b):                                             # assemble one quarter of the element matrices into a w x w block
+        out = torch.zeros(n, w * w, dtype=torch.float64, device=device)
+        return out.index_add_(1, index, e[:, :, a:a + 4, b:b + 4].reshape(n, -1)).view(n, w, w)
+
+    layers = [ke[maps[:, j % S]] for j in range(ny)]                # (n, nx, 8, 8) per element row
+    # Unknowns: all x displacements except one pin, and the y displacements of the inner rows; grips prescribe y.
+    x, y = torch.arange(0, w, 2, device=device), torch.arange(1, w, 2, device=device)
+    pull = torch.zeros(n, w, 1, dtype=torch.float64, device=device)
+    pull[:, y] = 1                                                  # unit displacement of the upper grip
+    # First row: y fixed at 0, x free but for node 0.
+    diag, rhs = block(layers[0], 0, 0), torch.zeros(n, w, 1, dtype=torch.float64, device=device)
+    fixed = torch.cat([y, x[:1]])
+    diag[:, fixed] = 0
+    diag[:, :, fixed] = 0
+    diag[:, fixed, fixed] = 1
+    couple = block(layers[0], 0, 4)
+    couple[:, fixed] = 0
+    for j in range(1, ny + 1):
+        lower = torch.linalg.cholesky(diag)
+        z = torch.linalg.solve_triangular(lower, torch.cat([couple, rhs], 2), upper=False)
+        zc, zr = z[..., :w], z[..., w:]
+        diag = block(layers[j - 1], 4, 4) - zc.mT @ zc
+        rhs = -zc.mT @ zr
+        if j < ny:
+            diag = diag + block(layers[j], 0, 0)
+            couple = block(layers[j], 0, 4)
+        diag = (diag + diag.mT) / 2
+    # Last row: y displacement 1, x free. The reaction is the y-force on the upper grip.
+    a = torch.cholesky_solve(rhs[:, x] - diag[:, x][:, :, y].sum(2, keepdim=True), torch.linalg.cholesky(diag[:, x][:, :, x]))
+    force = (diag[:, y][:, :, x] @ a).sum((1, 2)) + diag[:, y][:, :, y].sum((1, 2)) - rhs[:, y].sum((1, 2))
+    return (force * scale * ny / nx).cpu().numpy()
