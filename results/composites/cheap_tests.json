@@ -41,7 +41,7 @@
    "correlation": 0.978
   }
  },
- "60 % width, 20 x faster": {
+ "60 % width, 20 x faster (MIDDLE)": {
   "cost, share of a full test": 0.0348,
   "correlation with the full test": 0.961,
   "found on the mirrored specimen": {
@@ -55,7 +55,7 @@
    "correlation": 0.985
   }
  },
- "40 % width, 80 x faster (used by the planner)": {
+ "40 % width, 80 x faster (QUICK)": {
   "cost, share of a full test": 0.0073,
   "correlation with the full test": 0.955,
   "found on the mirrored specimen": {

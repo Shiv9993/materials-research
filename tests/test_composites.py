@@ -131,11 +131,11 @@ def test_redrawn_rectangles():
 
 def test_planner_unlearns_the_bias_of_a_cheap_test():
     """A cheap test that rewards the wrong pixels must not mislead the search once a few full tests are in."""
-    from matengine.composites.planner import QUICK, Search
+    from matengine.composites.planner import FULL, QUICK, Search
     weight = np.random.default_rng(6).normal(size=(2, designs.K)) * [[0.03], [0.05]]
     stiffness = lambda p: 1e9 * (0.1 + 1.6 * (np.asarray(p).mean((1, 2)) - 0.45))
     tough = lambda x, cheap: 1e6 * np.exp(1.2 - 2.2 * (designs.fraction(x) - 0.5) + x @ weight[0] + (x @ weight[1] if cheap else 0))
-    search = Search(0, verify=(10, 100), first=100, warmup=400, stiffness=stiffness)
+    search = Search(0, tests=(QUICK, FULL), counts=(100, 10), first=100, warmup=400, stiffness=stiffness)
     for test, x in search:
         assert designs.valid(x).all()
         search.tell(tough(x, test is QUICK))

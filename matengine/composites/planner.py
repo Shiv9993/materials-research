@@ -1,11 +1,12 @@
 """Search for composites that are both stiff and tough with very few full fracture simulations.
 
-* Cheap tests that keep the physics. A narrower specimen pulled faster costs 1/70 or 1/200 of a full test. Its height and both of its
-  halves are kept: short or mirrored specimens overrate designs that deflect the crack, and a search quickly learns to exploit that.
-* Screening. A Gaussian process on the pattern predicts the toughness of designs nobody has tested. Every batch of cheap tests is chosen
+* Cheap tests that keep the physics. A narrower specimen pulled faster costs 1/125 (QUICK) or 1/27 (MIDDLE) of a full test. Its height and
+  both of its halves are kept: short or mirrored specimens overrate designs that deflect the crack, and a search learns to exploit that.
+* Screening. A Gaussian process on the pattern predicts the toughness of designs nobody has tested. Every batch of quick tests is chosen
   from thousands of new variants, bred over several generations. Their stiffness is computed, not predicted (`stiffness.py`).
-* Small batches first. A few dozen results already say where to look, so early batches are small and later ones grow.
-* Distrust. More Gaussian processes learn the ratio between each test and the next better one. Full tests go to the designs with the
+* Large steps. In most variants a whole rectangle of the pattern changes at once. Part of every batch is tested whatever the model says,
+  because it underrates what it has not seen.
+* Distrust. More Gaussian processes learn the ratio between each test and the next better one. Better tests go to the designs with the
   largest expected growth of the verified Pareto front, and only full tests count as results.
 """
 from concurrent.futures import ProcessPoolExecutor
@@ -38,7 +39,7 @@ class Test:
         return replace(material, rate=self.rate)
 
 
-QUICK, FULL = Test(80, 1600.0), Test()
+QUICK, MIDDLE, FULL = Test(80, 1600.0), Test(120, 400.0), Test()
 
 
 def _blur(sigma):
@@ -187,75 +188,89 @@ def redraw(P, n, rng):
 class Search:
     """The planner. Iterate `for test, designs in search:` and answer each request with `search.tell(toughness)`.
 
-    cheap, full: the two tests; only results of the full one count. verify=(2, 400) means two full tests for every 400 cheap ones.
-    first, warmup: random designs at the start, and cheap tests before the first full one. Batches grow with experience within `batch`.
+    tests, counts: the tests from cheap to expensive, and how many designs each gets per round. Only results of the last one count.
+    first, warmup: random designs at the start, and quick tests before the first better one. Batches grow with experience within `batch`.
     variants, depth, parents: every batch is chosen from `depth` generations of `variants` new designs bred from the `parents` best.
     redrawn: share of the variants in which a whole rectangle changes. Small changes alone get stuck.
     unscreened: share of every batch that is tested whatever the model says, because it underrates what it has not seen.
     memory: the model learns from at most this many designs, the best ones and the latest ones (which include its mistakes).
     """
 
-    def __init__(self, seed=0, cheap=QUICK, full=FULL, verify=(2, 400), first=50, warmup=800, batch=(25, 200), variants=500, depth=6, parents=100,
+    def __init__(self, seed=0, tests=(QUICK, MIDDLE, FULL), counts=(400, 20, 2), first=50, warmup=800, batch=(25, 200), variants=500, depth=6, parents=100,
                  redrawn=0.6, unscreened=0.3, memory=1500, stiffness=None, estimate=None):
         if stiffness is None:
             from .stiffness import youngs_modulus as stiffness, fast_modulus as estimate
-        self.cheap, self.full, self.verify, self.first, self.warmup, self.batch = cheap, full, verify, first, warmup, batch
+        self.tests, self.counts, self.first, self.warmup, self.batch = tests, counts, first, warmup, batch
         self.variants, self.depth, self.parents, self.redrawn, self.unscreened, self.memory = variants, depth, parents, redrawn, unscreened, memory
         self.seed, self.rng, self.modulus, self.estimate = seed, np.random.default_rng([seed, 11]), stiffness, estimate or stiffness
         self.x, self.e = np.empty((0, K), np.uint8), np.empty(0)    # tested designs and their stiffness
-        self.quick, self.real = np.empty(0), np.empty(0)            # log toughness in the cheap and in the full test, NaN if not done
+        self.t = np.empty((0, len(tests)))                          # log toughness in every test, NaN if not done
         self.seen, self.order = set(), []
-        self.bias = None                                            # model of the log ratio of the full to the cheap test
+        self.ratio = [None] * len(tests)                            # models of the log ratio of each test to the one before
 
     # ---- what is known -------------------------------------------------------------------------------------------------------------
     @staticmethod
     def _numbers(x, e, *more):
         return np.stack([fraction(x), np.log(e), *more], 1)
 
-    def _correct(self, x, e, quick):
-        """Expected log toughness in the full test, given the cheap one, and its standard deviation."""
-        if self.bias is None:
-            return quick, np.full(len(x), 0.2)
-        mean, sd = self.bias.predict(x, self._numbers(x, e, quick))
-        return quick + mean, sd
+    def _step(self, level, x, e, before):
+        """Mean and standard deviation of the log toughness in test `level`, given the one in the test before."""
+        if self.ratio[level] is None:
+            return before, np.full(len(x), 0.2)
+        mean, sd = self.ratio[level].predict(x, self._numbers(x, e, before))
+        return before + mean, sd
+
+    def _correct(self, x, e, value, level=0):
+        """Expected log toughness in the full test, given the one in test `level`."""
+        for higher in range(level + 1, len(self.tests)):
+            value = self._step(higher, x, e, value)[0]
+        return value
+
+    def _believed(self):
+        """Expected log toughness of every tested design in the full test, from the best test it had."""
+        mean = self.t[:, 0]
+        for level in range(1, len(self.tests)):
+            mean = np.where(np.isnan(self.t[:, level]), self._step(level, self.x, self.e, mean)[0], self.t[:, level])
+        return mean
 
     @property
     def results(self):
         """Fully tested designs in the order they were tested: bits, (stiffness, toughness)."""
         rows = np.array(self.order, int)
-        return self.x[rows], np.c_[self.e[rows], np.exp(self.real[rows])]
+        return self.x[rows], np.c_[self.e[rows], np.exp(self.t[rows, -1])]
 
     # ---- requests ------------------------------------------------------------------------------------------------------------------
     def _add(self, x):
         self.x, self.e = np.concatenate([self.x, x]), np.concatenate([self.e, self.modulus(expand(x))])
-        self.quick, self.real = (np.concatenate([a, np.full(len(x), np.nan)]) for a in (self.quick, self.real))
+        self.t = np.concatenate([self.t, np.full((len(x), len(self.tests)), np.nan)])
         self.seen.update(b.tobytes() for b in x)
-        return self.cheap, np.arange(len(self.x) - len(x), len(self.x))
+        return np.arange(len(self.x) - len(x), len(self.x))
 
-    def _ask(self, test, rows):
-        self.asked = test, rows
-        return test, self.x[rows]
+    def _ask(self, level, rows):
+        self.asked = level, rows
+        return self.tests[level], self.x[rows]
 
     def tell(self, toughness):
-        test, rows = self.asked
-        log = np.log(np.maximum(toughness, 1e2))
-        if test == self.cheap:
-            self.quick[rows] = log
-            return
-        self.real[rows] = log
-        self.order += list(rows)
-        x, e, quick = self.x[self.order], self.e[self.order], self.quick[self.order]
-        self.bias = Model.of_ratio(seed=self.seed + 1).fit(x, self._numbers(x, e, quick), self.real[self.order] - quick)
+        level, rows = self.asked
+        self.t[rows, level] = np.log(np.maximum(toughness, 1e2))
+        if level == len(self.tests) - 1:
+            self.order += list(rows)
+        if level:
+            done = ~np.isnan(self.t[:, level])
+            x, e, before = self.x[done], self.e[done], self.t[done, level - 1]
+            self.ratio[level] = Model.of_ratio(seed=self.seed + level).fit(x, self._numbers(x, e, before), self.t[done, level] - before)
 
     def __iter__(self):
-        yield self._ask(*self._add(random_designs(self.first, self.rng)))
-        goal, (full, cheap) = self.warmup, self.verify
+        yield self._ask(0, self._add(random_designs(self.first, self.rng)))
+        goal = self.warmup
         while True:
             while len(self.x) < goal:
                 n = int(np.clip(len(self.x) // 8, *self.batch))
-                yield self._ask(*self._add(self._screen(min(n, goal - len(self.x)))))
-            yield self._ask(self.full, self._choose(full * len(self.x) // cheap - len(self.order)))
-            goal = len(self.x) + cheap
+                yield self._ask(0, self._add(self._screen(min(n, goal - len(self.x)))))
+            for level in range(1, len(self.tests)):
+                due = self.counts[level] * len(self.x) // self.counts[0] - (~np.isnan(self.t[:, level])).sum()
+                yield self._ask(level, self._choose(level, due))
+            goal = len(self.x) + self.counts[0]
 
     def _variants(self, P, F, n, seen):
         """n new variants of the designs P: redrawn rectangles, crossover and the paper's mutations."""
@@ -269,11 +284,11 @@ class Search:
 
     def _screen(self, n):
         """n variants of the best designs: a few at random, the others chosen from many by their predicted toughness."""
-        known = np.c_[self.e, np.exp(np.where(np.isnan(self.real), self._correct(self.x, self.e, self.quick)[0], self.real))]
+        known = np.c_[self.e, np.exp(self._believed())]
         rows = np.arange(len(known))
         if len(rows) > self.memory:
             rows = np.union1d(best_first(known)[:self.memory * 2 // 3], rows[-self.memory // 3:])
-        X, E, y, known, seen = self.x[rows], self.e[rows], self.quick[rows], known[rows], set(self.seen)
+        X, E, y, known, seen = self.x[rows], self.e[rows], self.t[rows, 0], known[rows], set(self.seen)
         best = best_first(known)[:self.parents]
         free = self._variants(X[best], known[best], round(self.unscreened * n), seen)
         n -= len(free)
@@ -288,24 +303,28 @@ class Search:
             new = self._variants(np.concatenate([X, x])[best], f[best], self.variants, seen)
             ne = self.estimate(expand(new))
             quick, sd = model.predict(new, self._numbers(new, ne))
-            nm = self._correct(new, ne, quick)[0]
+            nm = self._correct(new, ne, quick)
             x, e, mean, gain = np.concatenate([x, new]), np.r_[e, ne], np.r_[mean, nm], np.r_[gain, expected_growth(ne, nm, sd, known)]
             best = np.argsort(-gain, kind="stable")[:4 * n]
             x, e, mean, gain = x[best], e[best], mean[best], gain[best]
         x, e = x[:2 * n], e[:2 * n]
         draw = model.sample(x, self._numbers(x, e), 64, self.rng)
         quick = draw.mean(0)
-        return np.concatenate([x[_best_batch(e, draw + self._correct(x, e, quick)[0] - quick, known, n)], free])
+        return np.concatenate([x[_best_batch(e, draw + self._correct(x, e, quick) - quick, known, n)], free])
 
-    def _choose(self, n):
-        """The n designs whose full test is expected to make the verified front grow most."""
-        rows, front = np.flatnonzero(np.isnan(self.real)), self.results[1]
-        mean, sd = self._correct(self.x[rows], self.e[rows], self.quick[rows])
-        some = np.argsort(-expected_growth(self.e[rows], mean, sd, front), kind="stable")[:max(10 * n, 200)]
-        rows, mean, sd = rows[some], mean[some], sd[some]
-        x, e, quick = self.x[rows], self.e[rows], self.quick[rows]
-        draw = mean + sd * self.rng.normal(size=(64, len(rows))) if self.bias is None else quick + self.bias.sample(x, self._numbers(x, e, quick), 64, self.rng)
-        return rows[_best_batch(e, draw, front, n)]
+    def _choose(self, level, n):
+        """The n designs whose next better test is expected to make the verified front grow most."""
+        rows = np.flatnonzero(np.isnan(self.t[:, level]) & ~np.isnan(self.t[:, level - 1]))
+        x, e, before, front = self.x[rows], self.e[rows], self.t[rows, level - 1], self.results[1]
+        value, sd = self._step(level, x, e, before)
+        mean = self._correct(x, e, value, level)
+        some = np.argsort(-expected_growth(e, mean, sd, front), kind="stable")[:max(10 * n, 200)]
+        rows, x, e, before, value, mean, sd = rows[some], x[some], e[some], before[some], value[some], mean[some], sd[some]
+        if self.ratio[level] is None:
+            draw = value + sd * self.rng.normal(size=(64, len(rows)))
+        else:
+            draw = before + self.ratio[level].sample(x, self._numbers(x, e, before), 64, self.rng)
+        return rows[_best_batch(e, draw + mean - value, front, n)]
 
 
 def _best_batch(e, log_toughness, front, n):

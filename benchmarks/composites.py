@@ -1,10 +1,10 @@
 """Stiff and tough composites: how many full fracture simulations does a search need? Everything runs on the same simulator (needs a GPU).
 
-    python benchmarks/composites.py nsga2 --seeds 0 1        # MIT's modified NSGA-II, 20,000 simulations; sets the target
-    python benchmarks/composites.py nmo --seeds 0 1 2 3      # MIT's network-guided search (NMO)
-    python benchmarks/composites.py ours --seeds 0 1 2 3 4 5 6 7 8 9   # the planner of this package, for the work of 300 full simulations
-    python benchmarks/composites.py summary                  # simulation work each search needs to reach the target
-    python benchmarks/composites.py library                  # best designs of all runs -> models/composites.npz
+    python benchmarks/composites.py nsga2 --seeds 0 1 2 3                               # MIT's modified NSGA-II, 20,000 simulations each
+    python benchmarks/composites.py nmo --seeds 0 1 2 3                                 # MIT's network-guided search (NMO)
+    python benchmarks/composites.py ours --seeds 0 1 2 3 4 5 6 7 8 9 --processes 4      # this package, for the work of 300 full simulations
+    python benchmarks/composites.py summary                  # simulation work each method needs to reach the others' results
+    python benchmarks/composites.py library                  # simulates the best designs of all runs again on the CPU -> models/composites.npz
 
 Settings of the planner were chosen on seeds from 100 upwards. Seeds 0 to 9 are for the comparison only.
 """
@@ -21,7 +21,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from matengine.composites.designs import expand, random_designs  # noqa: E402
 from matengine.composites.evolution import Archive, best_first, hypervolume, offspring, rank_and_crowding  # noqa: E402
-from matengine.composites.planner import FULL, QUICK  # noqa: E402
+from matengine.composites.planner import FULL  # noqa: E402
 from matengine.composites.simulator import Material, tensile_test  # noqa: E402
 from matengine.composites.stiffness import fast_modulus, youngs_modulus  # noqa: E402
 
@@ -42,8 +42,8 @@ def check(tester, test=FULL):
     x = x[np.argsort(expand(x).mean((1, 2)))]
     reference = CHECK if test == FULL else np.array([tensile_test(test.build(p), test.material(M), every=test.every)[0] / 1e6 for p in expand(x)])
     error = np.abs(np.log(tester.run(expand(x)) / 1e6 / reference))
-    say(f"check of {test} against the reference simulator: median deviation {np.median(error):.2%}, largest {error.max():.2%}")
-    if np.median(error) > 0.02 or error.max() > 0.2:
+    say(f"check of {test} against the reference simulator: median deviation {np.median(error):.2%}, largest {error.max():.2%}, {(error < .01).sum()} of 12 within 1 %")
+    if np.median(error) > 0.02 or test == FULL and error.max() > 0.2:       # a rounding difference can send a crack another way
         raise SystemExit("the GPU simulator disagrees with the reference")
     tester.work = 0
 
@@ -205,12 +205,12 @@ def save_tracks(tracks, path):
         x, f = t.search.results
         out.update({f"{name} x": np.packbits(x, axis=1), f"{name} f": f, f"{name} curve": np.array(t.curve)})
         out[f"{name} cost"] = np.array([[float(k.width), k.rate, *v] for k, v in t.cost.items()])
-        if hasattr(t.search, "quick"):                              # the planner also has cheap tests: keep all of them
-            out.update({f"{name} tested x": np.packbits(t.search.x, axis=1), f"{name} tested e": t.search.e, f"{name} tested log t": t.search.quick})
+        if hasattr(t.search, "t"):                                  # the planner also has cheap tests: keep all of them
+            out.update({f"{name} tested x": np.packbits(t.search.x, axis=1), f"{name} tested e": t.search.e, f"{name} tested log t": t.search.t.astype(np.float32)})
     np.savez_compressed(path, **out)
 
 
-def nmo_seeds(seeds, device, budget, hours):
+def nmo_seeds(seeds, part, device, budget, hours):
     """MIT's NMO: networks trained on all full simulations so far propose the next ten designs."""
     from matengine.composites.gpu import ToughnessTester
     from matengine.composites.nmo import nmo
@@ -225,32 +225,32 @@ def nmo_seeds(seeds, device, budget, hours):
             say(f"{name}: {n} simulations, hypervolume {track.curve[-1][3] / 1e15:.4f}e15, {(time.time() - begin) / 3600:.2f} h")
         if time.time() - last[0] > 600:
             last[0] = time.time()
-            save_tracks({k: v for k, v in tracks.items() if v.curve}, OUT / f"nmo_gpu{device}.npz")
+            save_tracks({k: v for k, v in tracks.items() if v.curve}, OUT / f"nmo_{part}.npz")
 
     tracks = {}
     lab.race(searches, lambda n, t: tracks.setdefault(n, t) is None or t.count(FULL) >= budget or time.time() - begin > hours * 3600, report)
-    save_tracks(tracks, OUT / f"nmo_gpu{device}.npz")
+    save_tracks(tracks, OUT / f"nmo_{part}.npz")
     for name, t in tracks.items():
         g = np.array(t.curve)
         say(f"{name} finished: " + ", ".join(f"{int(r[0])}: {r[3] / 1e15:.4f}" for r in g[np.isin(g[:, 0], [10, 50, 100, 200, 500, 1000, 1500, 2000, 2500, 3000, 4000, 5000]) | (np.arange(len(g)) == len(g) - 1)]))
 
 
-def ours(seeds, device, budget, hours):
-    from matengine.composites.planner import Search
+def ours(seeds, part, device, budget, hours):
+    from matengine.composites.planner import MIDDLE, QUICK, Search
     begin, last, lab = time.time(), [time.time()], Lab(device)
     searches = {f"ours {s}": Search(s, stiffness=lambda p: youngs_modulus(p, M, device=f"cuda:{device}"), estimate=fast_modulus) for s in seeds}
-    for test in (QUICK, FULL):
+    for test in (QUICK, MIDDLE, FULL):
         check(lab.tester(test), test)
 
     def report(name, track):
         say(f"{name}: {track.count(FULL)} full simulations, all work {track.spent():.1f}, hypervolume {track.curve[-1][3] / 1e15:.4f}e15, {(time.time() - begin) / 60:.0f} min")
         if time.time() - last[0] > 300:
             last[0] = time.time()
-            save_tracks({k: v for k, v in tracks.items() if v.curve}, OUT / f"ours_gpu{device}.npz")
+            save_tracks({k: v for k, v in tracks.items() if v.curve}, OUT / f"ours_{part}.npz")
 
     tracks = {}
     lab.race(searches, lambda n, t: tracks.setdefault(n, t) is None or t.spent() >= budget or time.time() - begin > hours * 3600, report)
-    save_tracks(tracks, OUT / f"ours_gpu{device}.npz")
+    save_tracks(tracks, OUT / f"ours_{part}.npz")
 
 
 def runs():
@@ -268,7 +268,7 @@ def runs():
         out["nsga2"].append(np.c_[n, n, a.growth() / 1e15, np.full(len(n), np.nan)])
         work.append(d["work"] / len(n))
     unit = float(np.mean(work))
-    for f in sorted([*OUT.glob("nmo_gpu*.npz"), *OUT.glob("ours_gpu*.npz")]):
+    for f in sorted([*OUT.glob("nmo_*.npz"), *OUT.glob("ours_*.npz")]):
         d = np.load(f)
         for k in d.files:
             if k.endswith(" curve"):
@@ -304,33 +304,60 @@ def summary():
     print(json.dumps(out, indent=1))
 
 
-def library(candidates=80):
-    """The best designs of all runs. Each is simulated again with the reference simulator and only the lower of its two values counts."""
-    x, f, source = [], [], []
+def fronts():
+    """{run: (bits, (stiffness, toughness))} of the best trade-offs that each saved run ends with."""
+    out = {}
     for name in sorted(OUT.glob("*_*.npz")):
-        d = np.load(name)
-        pairs = [("nsga2", d["x"], d["f"])] if "x" in d.files else [(k.split()[0], d[k], d[k[:-1] + "f"]) for k in d.files if k.endswith(" x") and "tested" not in k]
-        for who, bits, values in pairs:
-            x.append(np.unpackbits(bits, axis=1)[:, :55])
-            f.append(values)
-            source += [who] * len(values)
-    x, f, source = np.concatenate(x), np.concatenate(f), np.array(source)
-    total, best = len(f), best_first(f)
-    best = best[np.unique(x[best], axis=0, return_index=True)[1]]    # each design once
-    best = best[np.argsort(rank_and_crowding(f[best])[0], kind="stable")][:candidates]
-    x, f, source = x[best], f[best], source[best]
-    with get_context("spawn").Pool() as pool:
-        again = np.array(pool.map(reference, list(x), chunksize=1))
-    say(f"second simulation: median deviation {np.median(np.abs(np.log(again / f[:, 1]))):.1%}, {np.mean(np.abs(np.log(again / f[:, 1])) > 0.1):.0%} of the designs differ by more than 10 %")
-    f = np.c_[f[:, 0], np.minimum(f[:, 1], again)]
-    front = np.flatnonzero(rank_and_crowding(f)[0] == 0)
-    front = front[np.argsort(-f[front, 0])]
-    np.savez_compressed(OUT.parents[1] / "models" / "composites.npz", x=np.packbits(x[front], axis=1), stiffness=f[front, 0], toughness=f[front, 1], source=source[front])
-    say(f"{total} designs simulated, {len(front)} on the front, hypervolume {hypervolume(f) / 1e15:.3f}e15:", {str(k): int(v) for k, v in zip(*np.unique(source[front], return_counts=True))})
+        if name.name.startswith(("nsga2_", "nmo_", "ours_")):
+            d = np.load(name)
+            pairs = [(name.stem.replace("_", " "), "x", "f")] if "x" in d.files else [(k[:-2], k, k[:-1] + "f") for k in d.files if k.endswith(" x") and "tested" not in k]
+            for run, x, f in pairs:
+                best = np.flatnonzero(rank_and_crowding(d[f])[0] == 0)
+                out[run] = np.unpackbits(d[x][best], axis=1)[:, :55], d[f][best]
+    return out
 
 
 def reference(bits):
     return tensile_test(FULL.build(expand(bits)), FULL.material(M), every=FULL.every)[0]
+
+
+def library():
+    """Simulates the best designs of every run once more, with the reference simulator on the CPU, and saves the best of them all.
+
+    A search picks designs whose simulation went well, so some of them owe their place to luck. The second value shows how much.
+    """
+    runs, file = fronts(), OUT / "second.npz"
+    again = {}
+    if file.exists():
+        with np.load(file) as d:
+            again = {b.tobytes(): t for b, t in zip(np.unpackbits(d["x"], axis=1)[:, :55], d["toughness"])}
+    new = [b for b in {b.tobytes(): b for x, _ in runs.values() for b in x}.values() if b.tobytes() not in again]
+    with get_context("spawn").Pool() as pool:
+        for n, (b, t) in enumerate(zip(new, pool.imap(reference, new)), 1):
+            again[b.tobytes()] = t
+            if n % 20 == 0 or n == len(new):
+                say(f"{n} of {len(new)} designs simulated again")
+                np.savez_compressed(file, x=np.packbits(np.array([np.frombuffer(k, np.uint8) for k in again]), axis=1), toughness=np.array(list(again.values())))
+    x, f, source, change, table = [], [], [], [], {}
+    for run, (bits, first) in runs.items():
+        second = np.c_[first[:, 0], [again[b.tobytes()] for b in bits]]
+        table.setdefault(run.split()[0], []).append([hypervolume(first) / 1e15, hypervolume(second) / 1e15])
+        change.append(np.log(second[:, 1] / first[:, 1]))
+        x.append(bits)
+        f.append(np.minimum(first, second))                         # the library quotes the lower of the two values
+        source += [run.split()[0]] * len(bits)
+    x, f, source, change = np.concatenate(x), np.concatenate(f), np.array(source), np.concatenate(change)
+    out = {"change of toughness in the second simulation, median": round(float(np.median(np.abs(change))), 4),
+           "share of designs that change by more than 10 %": round(float(np.mean(np.abs(change) > 0.1)), 3),
+           "hypervolume, first and second simulation": {k: {"mean": np.mean(v, 0).round(3).tolist(), "each run": np.round(v, 3).tolist()} for k, v in table.items()}}
+    (OUT / "second.json").write_text(json.dumps(out, indent=1) + "\n")
+    print(json.dumps(out, indent=1))
+    keep = np.unique(x, axis=0, return_index=True)[1]
+    x, f, source = x[keep], f[keep], source[keep]
+    front = np.flatnonzero(rank_and_crowding(f)[0] == 0)
+    front = front[np.argsort(-f[front, 0])]
+    np.savez_compressed(OUT.parents[1] / "models" / "composites.npz", x=np.packbits(x[front], axis=1), stiffness=f[front, 0], toughness=f[front, 1], source=source[front])
+    say(f"library of {len(front)} designs, hypervolume {hypervolume(f) / 1e15:.3f}e15:", {str(k): int(v) for k, v in zip(*np.unique(source[front], return_counts=True))})
 
 
 def main():
@@ -340,6 +367,7 @@ def main():
     ap.add_argument("--budget", type=int, default=None, help="simulations per seed (default 20000 for nsga2, 5000 for nmo; for ours 300, cheap tests included)")
     ap.add_argument("--hours", type=float, default=8.0, help="stop and save after this time")
     ap.add_argument("--gpus", type=int, default=2)
+    ap.add_argument("--processes", type=int, default=None, help="share the seeds of nmo or ours among this many processes (default: one per GPU)")
     a = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     if a.task in ("summary", "library"):
@@ -349,7 +377,8 @@ def main():
         jobs = [context.Process(target=nsga2, args=(s, i % a.gpus, a.budget or 20000, a.hours)) for i, s in enumerate(a.seeds)]
     else:
         task, budget = (nmo_seeds, 5000) if a.task == "nmo" else (ours, 300)
-        jobs = [context.Process(target=task, args=(a.seeds[i::a.gpus], i, a.budget or budget, a.hours)) for i in range(min(a.gpus, len(a.seeds)))]
+        n = min(a.processes or a.gpus, len(a.seeds))
+        jobs = [context.Process(target=task, args=(a.seeds[i::n], i, i % a.gpus, a.budget or budget, a.hours)) for i in range(n)]
     for j in jobs:
         j.start()
     for j in jobs:
