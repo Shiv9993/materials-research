@@ -36,11 +36,11 @@ def say(*a):
     print(time.strftime("[%H:%M:%S]"), *a, flush=True)
 
 
-def check(tester, test=FULL):
+def check(tester, test=FULL, material=M):
     """The GPU must agree with the reference simulator before any result counts."""
     x = random_designs(12, np.random.default_rng(0))
     x = x[np.argsort(expand(x).mean((1, 2)))]
-    reference = CHECK if test == FULL else np.array([tensile_test(test.build(p), test.material(M), every=test.every)[0] / 1e6 for p in expand(x)])
+    reference = CHECK if test == FULL else np.array([tensile_test(test.build(p), test.material(material), every=test.every)[0] / 1e6 for p in expand(x)])
     error = np.abs(np.log(tester.run(expand(x)) / 1e6 / reference))
     say(f"check of {test} against the reference simulator: median deviation {np.median(error):.2%}, largest {error.max():.2%}, {(error < .01).sum()} of 12 within 1 %")
     if np.median(error) > 0.02 or test == FULL and error.max() > 0.2:       # a rounding difference can send a crack another way
@@ -112,14 +112,14 @@ class Track:
 class Lab:
     """GPU testers shared by searches that run side by side, so that small batches still fill the GPU."""
 
-    def __init__(self, device=0):
-        self.device, self.testers = device, {}
+    def __init__(self, device=0, material=M):
+        self.device, self.material, self.testers = device, material, {}
 
     def tester(self, test):
         if test not in self.testers:
             from matengine.composites.gpu import ToughnessTester
             area = np.prod(test.build(np.ones((20, 20), np.uint8)).shape)
-            self.testers[test] = ToughnessTester(test.material(M), slots=int(np.clip(128 * 32000 / area, 128, 512)), every=test.every,
+            self.testers[test] = ToughnessTester(test.material(self.material), slots=int(np.clip(128 * 32000 / area, 128, 512)), every=test.every,
                                                  device=self.device, build=test.build)
         return self.testers[test]
 
