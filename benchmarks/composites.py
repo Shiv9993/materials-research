@@ -99,7 +99,7 @@ class Lab:
         if test not in self.testers:
             from matengine.composites.gpu import ToughnessTester
             area = np.prod(test.build(np.ones((20, 20), np.uint8)).shape)
-            self.testers[test] = ToughnessTester(test.material(M), slots=int(np.clip(128 * 32000 / area, 128, 512)), every=max(10, int(4000 / test.rate) // 10 * 10),
+            self.testers[test] = ToughnessTester(test.material(M), slots=int(np.clip(128 * 32000 / area, 128, 512)), every=test.every,
                                                  device=self.device, build=test.build)
         return self.testers[test]
 
@@ -184,7 +184,7 @@ def save_tracks(tracks, path):
     for name, t in tracks.items():
         x, f = t.search.results
         out.update({f"{name} x": np.packbits(x, axis=1), f"{name} f": f, f"{name} curve": np.array(t.curve)})
-        out[f"{name} cost"] = np.array([[*map(float, (k.rows, k.cols, k.notch, k.rate)), *v] for k, v in t.cost.items()])
+        out[f"{name} cost"] = np.array([[float(k.width), k.rate, *v] for k, v in t.cost.items()])
     np.savez_compressed(path, **out)
 
 

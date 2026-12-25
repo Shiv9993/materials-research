@@ -2,10 +2,12 @@
 
     python benchmarks/experiments.py p3ht --workers 4        # one dataset
     python benchmarks/experiments.py summary                 # table from the saved runs
+    python benchmarks/experiments.py check --workers 4       # our copy of MIT's planner against the one run they published
 
 Pool-based: each planner starts from the same two random experiments and may only pick rows that were really measured. The score is the
-number of experiments until 80 % of the top 5 % materials are found. The MIT baselines (Gaussian process and random forest, both with
-the acquisition -mean + 2 sd) are re-implemented; `tests/test_lab.py` checks the first against the authors' saved run.
+number of experiments until 80 % of the top 5 % materials are found. The MIT baselines are re-implemented: a Gaussian process with one
+length scale per variable (their best) and a random forest, both with the acquisition -mean + 2 sd. The authors published one run, made
+with a single length scale; `check` repeats that variant and `tests/test_lab.py` compares the two.
 """
 import argparse
 import json
@@ -118,7 +120,8 @@ class RandomForest(GaussianProcess):
 
 
 PLANNERS = {"ours": ExperimentPlanner, "MIT GP": GaussianProcess, "MIT RF": RandomForest,
-            "MIT GP, our exploration weight": lambda x: GaussianProcess(x, ratio=1.0)}
+            "MIT GP, our exploration weight": lambda x: GaussianProcess(x, ratio=1.0),
+            "MIT GP, one length scale": lambda x: GaussianProcess(x, ard=False)}
 
 
 def run(name, planner, seed, cycles):
@@ -170,14 +173,19 @@ def summary():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("dataset", choices=[*CYCLES, "summary"])
+    ap.add_argument("dataset", choices=[*CYCLES, "summary", "check"])
     ap.add_argument("--repeats", type=int, default=50)
     ap.add_argument("--workers", type=int, default=1)
     a = ap.parse_args()
     if a.dataset == "summary":
         return summary()
+    if a.dataset == "check":
+        with ProcessPoolExecutor(a.workers) as pool:
+            jobs = [pool.submit(run, "crossed_barrel", "MIT GP, one length scale", s, 160) for s in SEEDS]
+            found = np.stack([j.result() for j in jobs])
+        return np.savez_compressed(OUT / "mit_gp_check.npz", found=np.rint(found * 30).astype(np.uint8))
     curves = {}
-    for k in PLANNERS:
+    for k in list(PLANNERS)[:4]:
         start = time.time()
         with ProcessPoolExecutor(a.workers) as pool:
             jobs = [pool.submit(run, a.dataset, k, s, CYCLES[a.dataset]) for s in SEEDS[:a.repeats]]

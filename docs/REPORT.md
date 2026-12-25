@@ -56,7 +56,7 @@ With the validation recipes added to the training data, as one would do in use, 
 
 ## 2. Self-driving lab, against Siemenn, Buonassisi et al.
 
-The user's request also names the Gómez-Bombarelli group. I found no thin-film self-driving-lab paper from that group (they
+The task description also names the Gómez-Bombarelli group. I found no thin-film self-driving-lab paper from that group (they
 co-author DiffSyn), so the comparison is with the MIT thin-film lab of Buonassisi's group.
 
 ### Probe route
@@ -99,7 +99,12 @@ the paper's layout. The 86 % comes from real images. The two success rates are t
 scale per variable.
 
 **This work.** The same kind of model, but averaged over 256 parameter settings weighted by the evidence instead of one fitted setting, and with
-less exploration. My copy of their planner reproduces their own saved run (17.6 against 17.7 top materials found after 100 experiments).
+less exploration.
+
+**Check of the baseline.** The authors published one saved run, made with a single length scale for all variables. My copy of that variant
+finds the same number of top materials within 0.8 of 30 at every checkpoint from 20 to 160 experiments, which is within statistical error.
+The table uses their stronger variant, with one length scale per variable. On the same data set it needs 137 experiments where the
+published run needs 164, so it is the harder one to beat.
 
 | Mean experiments to find 80 % of the top 5 % of materials, 50 runs | ours | MIT Gaussian process | MIT random forest | change against the better one (95 % interval) |
 |---|---|---|---|---|

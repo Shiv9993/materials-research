@@ -106,15 +106,10 @@ def test_planner_finds_the_best_and_never_repeats():
 
 
 def test_our_copy_of_mits_planner_reproduces_their_own_saved_run():
-    """The benchmark re-implements MIT's Gaussian process; on the data set they published a run for, both must find top materials equally fast."""
-    with np.load(ROOT / "results/lab/crossed_barrel.npz") as f:
-        if "MIT GP" not in f.files:
-            pytest.skip("benchmark not finished")
-        ours = f["MIT GP"]
-    with np.load(ROOT / "data/experiments/mit_gp_crossed_barrel.npz") as f:
-        theirs = f["found"].astype(float)
-    ours = ours * (theirs.max() if ours.max() <= 1 else 1)
-    for n in (20, 40, 80, 120, 160, 200, 240):
+    """The benchmark re-implements MIT's Gaussian process. The variant they published a run for must find top materials equally fast."""
+    with np.load(ROOT / "results/lab/mit_gp_check.npz") as f, np.load(ROOT / "data/experiments/mit_gp_crossed_barrel.npz") as g:
+        ours, theirs = f["found"].astype(float), g["found"].astype(float)
+    for n in range(20, ours.shape[1] + 1, 20):
         a, b = ours[:, n - 1], theirs[:, n - 1]
         error = np.hypot(a.std() / len(a) ** 0.5, b.std() / len(b) ** 0.5)
         assert abs(a.mean() - b.mean()) < 3 * error + 0.3, f"after {n} experiments: {a.mean():.1f} against {b.mean():.1f}"

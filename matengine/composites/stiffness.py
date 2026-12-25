@@ -1,10 +1,12 @@
 """Young's modulus of a microstructure by one exact linear solve (the paper relaxes an explicit solver for 10,000 steps instead).
 
 The specimen is Li et al.'s: 1x2 tiles, 40x80 elements, pulled along the long side with the sides free. The stiffness matrix is block
-tridiagonal over node rows, so a batch of designs is factorised row by row with batched Cholesky, on CPU or GPU.
+tridiagonal over node rows: a GPU factorises a batch of designs row by row, a CPU uses a banded solver (8 ms per design and core).
 """
 import numpy as np
 import torch
+from numba import njit
+from scipy.linalg import lapack
 
 from .simulator import S, Material, upsample
 
@@ -23,16 +25,66 @@ def _element(lam, mu):
     return k
 
 
+@njit(cache=True)
+def _assemble(m, ke, ny):
+    """Lower band storage of the stiffness matrix, band[i - j, j]; both grips and one x displacement are prescribed."""
+    nx = m.shape[1]
+    w = 2 * (nx + 1)
+    n, b = w * (ny + 1), w + 3
+    band, rhs, dof = np.zeros((b + 1, n)), np.zeros(n), np.empty(8, np.int64)
+    for j in range(ny):
+        for i in range(nx):
+            for a in range(4):
+                dof[a], dof[a + 4] = j * w + 2 * i + a, (j + 1) * w + 2 * i + a
+            k = ke[m[j % m.shape[0], i]]
+            for a in range(8):
+                for c in range(8):
+                    if dof[a] >= dof[c]:
+                        band[dof[a] - dof[c], dof[c]] += k[a, c]
+    fixed = np.concatenate((np.arange(0, 1), np.arange(1, w, 2), ny * w + np.arange(1, w, 2)))
+    value = (fixed > w).astype(np.float64)                          # the upper grip moves by one
+    for d, v in zip(fixed, value):
+        for r in range(1, b + 1):
+            if d + r < n:
+                rhs[d + r] -= band[r, d] * v
+                band[r, d] = 0
+            if d >= r:
+                rhs[d - r] -= band[r, d - r] * v
+                band[r, d - r] = 0
+        band[0, d] = 1
+    rhs[fixed] = value
+    return band, rhs
+
+
+def _banded(pattern, ke, tiles):
+    """Reaction for a unit displacement of the upper grip, which equals twice the strain energy."""
+    m, ny = upsample(pattern).astype(np.int64), S * tiles
+    band, rhs = _assemble(m, ke, ny)
+    factor, failed = lapack.dpbtrf(band, lower=1, overwrite_ab=1)
+    u, _ = lapack.dpbtrs(factor, rhs, lower=1)
+    if failed:
+        raise np.linalg.LinAlgError("stiffness matrix is not positive definite")
+    u = u.reshape(ny + 1, S + 1, 2)
+    q = np.stack([u[:-1, :-1], u[:-1, 1:], u[1:, :-1], u[1:, 1:]], 2).reshape(ny, S, 8)
+    return np.einsum("jia,jiab,jib", q, ke[np.tile(m, (tiles, 1))], q)
+
+
 def youngs_modulus(patterns, material=Material(), tiles=2, device="cpu", batch=256):
     """(n, 20, 20) patterns -> (n,) Young's moduli in Pa."""
     patterns = np.asarray(patterns)
     if patterns.ndim == 2:
         return float(youngs_modulus(patterns[None], material, tiles, device)[0])
-    if len(patterns) > batch:
-        return np.concatenate([youngs_modulus(patterns[i:i + batch], material, tiles, device) for i in range(0, len(patterns), batch)])
     mu, lam = material.lame(material.stiffness)
     scale = mu.max()
-    ke = torch.tensor(np.stack([_element(l / scale, m / scale) for l, m in zip(lam, mu)]), dtype=torch.float64, device=device)
+    ke = np.stack([_element(l / scale, m / scale) for l, m in zip(lam, mu)])
+    if str(device) == "cpu":
+        return np.array([_banded(p, ke, tiles) for p in patterns]) * scale * tiles
+    parts = [_batched(patterns[i:i + batch], torch.tensor(ke, device=device), tiles, device) for i in range(0, len(patterns), batch)]
+    return np.concatenate(parts) * scale * tiles
+
+
+def _batched(patterns, ke, tiles, device):
+    """The same reaction for a batch of patterns by block elimination over the node rows."""
     maps = torch.tensor(np.stack([upsample(p) for p in patterns]).astype(np.int64), device=device)
     n, nx, ny = len(patterns), S, S * tiles
     w = 2 * (nx + 1)
@@ -73,4 +125,4 @@ def youngs_modulus(patterns, material=Material(), tiles=2, device="cpu", batch=2
     a = torch.linalg.solve_triangular(lower, rhs[:, x] - diag[:, x][:, :, y].sum(2, keepdim=True), upper=False)
     a = torch.linalg.solve_triangular(lower.mT, a, upper=True)
     force = (diag[:, y][:, :, x] @ a).sum((1, 2)) + diag[:, y][:, :, y].sum((1, 2)) - rhs[:, y].sum((1, 2))
-    return (force * scale * ny / nx).cpu().numpy()
+    return force.cpu().numpy()

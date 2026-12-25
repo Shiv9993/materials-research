@@ -107,6 +107,16 @@
     -16.4,
     -3.8
    ]
+  },
+  "MIT GP, our exploration weight": {
+   "mean": 129.4,
+   "median": 125.5,
+   "not reached": 0,
+   "ours vs this, %": [
+    -2.4,
+    -8.9,
+    4.2
+   ]
   }
  },
  "p3ht": {
