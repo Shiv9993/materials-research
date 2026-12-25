@@ -30,6 +30,8 @@ reproduces the scores of DiffSyn's released predictions (distance 0.4237, precis
 All design choices were made by cross-validation on the training data. The model was then frozen, committed, and scored once on the
 test split.
 
+![Change of every error against DiffSyn](img/recipes.png)
+
 | Test score, 372 materials | ours | DiffSyn | change (95 % interval) |
 |---|---|---|---|
 | Distance to published recipes (Wasserstein, lower is better) | **0.378** | 0.424 | −10.8 % (−18.9 to −2.3) |
@@ -99,6 +101,18 @@ scale per variable.
 **This work.** The same kind of model, but averaged over 256 parameter settings weighted by the evidence instead of one fitted setting, and with
 less exploration. My copy of their planner reproduces their own saved run (17.6 against 17.7 top materials found after 100 experiments).
 
-@@EXPERIMENTS@@
+| Mean experiments to find 80 % of the top 5 % of materials, 50 runs | ours | MIT Gaussian process | MIT random forest | change against the better one (95 % interval) |
+|---|---|---|---|---|
+| Conductive polymer (used for tuning) | **47.3** | 60.6 | 55.3 | −14.5 % (−19.8 to −8.5) |
+| Silver nanoparticles (used for tuning) | **23.5** | 28.6 | 38.3 | −17.8 % (−23.2 to −11.7) |
+| 3D-printed lines | **22.1** | 28.1 | 39.1 | −21.2 % (−30.2 to −11.2) |
+| Perovskite stability | **35.8** | 37.7 | 45.8 | −5.2 % (−14.0 to +3.7) |
+| Crossed barrels | **126.3** | 136.8 | 140.9 | −7.7 % (−12.4 to −2.5) |
+
+![Experiments needed on five data sets](img/experiments.png)
+
+The settings were chosen on two data sets and frozen before the other three were run. On those three the gain is 5 to 21 %. The 5 % on
+perovskites could be chance. This is a real saving in laboratory time, but nowhere near 99 %: with noisy data and 94 to 600 candidates, a
+large part of the experiments is needed to learn anything at all.
 
 @@COMPOSITES@@

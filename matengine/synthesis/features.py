@@ -3,35 +3,74 @@
 A *system* is one (zeolite, OSDA) pair with all its published recipes. Nothing here depends on the
 recipes of the material being asked about; during training a system is hidden from itself.
 """
+from functools import cached_property
+
 import numpy as np
 import torch
+from numba import njit
 
 # similarity kernels used to summarise the evidence around a query, and their widths
 WIDTH = dict(soap=0.05, z_descriptor=0.35, o_descriptor=0.25, tanimoto=0.15, binding=0.1)
 
 
+@njit(fastmath=True, cache=True)
+def _sum_l1(x, owner, out):
+    for i in range(len(x)):
+        for j in range(i):
+            s = np.float32(0)
+            for k in range(x.shape[1]):
+                s += abs(x[i, k] - x[j, k])
+            out[owner[i], owner[j]] += s
+
+
+@njit(fastmath=True, cache=True)
+def _sum_l2(x, owner, out):
+    for i in range(len(x)):
+        for j in range(i):
+            s = np.float32(0)
+            for k in range(x.shape[1]):
+                s += (x[i, k] - x[j, k]) ** 2
+            out[owner[i], owner[j]] += np.sqrt(s)
+
+
 class SystemTables:
     """Training systems with the mean distance between the recipe sets of every two of them."""
 
-    def __init__(self, recipes, rows, block=1500):
+    def __init__(self, recipes, rows):
         self.rows = np.asarray(rows)
         self.pairs, self.of_row = recipes.systems(self.rows)
         self.n = np.bincount(self.of_row).astype(np.float32)
         self.docs = np.array([len(np.unique(recipes.doi[self.rows[self.of_row == i]])) for i in range(len(self.n))])
-        q = torch.tensor(recipes.quantile[self.rows], dtype=torch.float32)
-        x = torch.tensor(recipes.scaled[self.rows], dtype=torch.float32)
-        owner, n = torch.tensor(self.of_row), torch.tensor(self.n)
+        self.recipes = recipes
 
-        def between(distance, a):
-            out = torch.zeros(len(n), len(n))
-            for i in range(0, len(a), block):
-                d = distance(a[i:i + block], a)
-                out.index_add_(0, owner[i:i + block], torch.zeros(len(d), len(n)).index_add_(1, owner, d))
-            return out / (n[:, None] * n[None])
+    def _between(self, add, x):
+        x = np.ascontiguousarray(x[self.rows], np.float32)
+        order, out = np.argsort(self.of_row, kind="stable"), np.zeros((len(self), len(self)))
+        add(x[order], self.of_row[order], out)
+        return torch.from_numpy(((out + out.T) / np.outer(self.n, self.n)).astype(np.float32))
 
-        self.rank = between(lambda a, b: torch.cdist(a, b, p=1) / 12, q)       # all 12 parameters count equally
-        self.euclid = between(torch.cdist, x)                                  # the geometry of DiffSyn's metric
-        self.square = between(lambda a, b: 0.5 * torch.cdist(a, b) ** 2, x)
+    @cached_property
+    def rank(self):
+        """Mean absolute difference in quantiles; all twelve parameters count equally."""
+        return self._between(_sum_l1, self.recipes.quantile) / 12
+
+    @cached_property
+    def euclid(self):
+        """Euclidean distance in the geometry of DiffSyn's metric. Slow to build, needed for training only."""
+        return self._between(_sum_l2, self.recipes.scaled)
+
+    @cached_property
+    def typical_euclid(self):
+        return float(self.euclid.mean())
+
+    @cached_property
+    def square(self):
+        """Half the mean squared distance; it follows from the first two moments of each set."""
+        x = self.recipes.scaled[self.rows].astype(float)
+        first, second = np.zeros((len(self), x.shape[1])), np.bincount(self.of_row, (x ** 2).sum(1)) / self.n
+        np.add.at(first, self.of_row, x)
+        first /= self.n[:, None]
+        return torch.from_numpy(((second[:, None] + second[None]) / 2 - first @ first.T).clip(0).astype(np.float32))
 
     def __len__(self):
         return len(self.n)

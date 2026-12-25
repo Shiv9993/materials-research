@@ -5,14 +5,15 @@ that costs under one percent of a full test. The miniature is biased, and a sear
 bias, so a Gaussian process learns the ratio between a full test and the cheaper ones from every design tested on both. Full tests go
 to the designs with the largest expected growth of the verified Pareto front. Only full tests count as results.
 """
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, replace
 
 import numpy as np
 from scipy.stats import norm, qmc
 
 from .designs import K, N, ORBIT, SIZE, expand, fraction, random_designs, valid
-from .evolution import best_first, hypervolume, offspring
-from .simulator import Material, half_specimen, specimen
+from .evolution import best_first, offspring
+from .simulator import Material, half_specimen, specimen, tensile_test
 
 
 @dataclass(frozen=True)
@@ -225,7 +226,6 @@ class Search:
         z = np.array([self.rng.permutation(z) for _ in rows]).T     # samples x candidates
         value = np.exp(mean[rows] + sd[rows] * z)
         fronts, chosen = [front] * samples, []
-        area = np.array([hypervolume(f) for f in fronts])
         gains = np.array([growth(self.e[rows], value[s], fronts[s]) for s in range(samples)])
         for _ in range(min(n, len(rows))):
             total = gains.mean(0)
@@ -237,6 +237,23 @@ class Search:
                     fronts[s] = _pareto(np.r_[fronts[s], [[self.e[rows[i]], value[s, i]]]])
                     gains[s] = growth(self.e[rows], value[s], fronts[s])
         return rows[chosen]
+
+
+def _simulate(job):
+    test, bits = job
+    material = test.material()
+    return tensile_test(test.build(expand(bits)), material, every=max(10, int(4000 / test.rate) // 10 * 10))[0]
+
+
+def run(search, full_tests, workers=None, report=None):
+    """Drive a search on CPU cores until it has done `full_tests` full tests. Returns its results."""
+    with ProcessPoolExecutor(workers) as pool:
+        for test, designs in search:
+            search.tell(np.array(list(pool.map(_simulate, [(test, b) for b in designs]))))
+            if report:
+                report(test, search)
+            if len(search.order) >= full_tests:
+                return search.results
 
 
 def _pareto(F):

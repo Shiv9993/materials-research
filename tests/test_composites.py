@@ -66,3 +66,50 @@ def test_search_improves_on_a_toy_problem():
     a = evolution.drive(evolution.nsga2(designs.random_designs(10, np.random.default_rng(3)), 200, seed=0), score)
     g = a.growth()
     assert len(a.x) == 200 and len(a.seen) == 200 and g[-1] > g[9]
+
+
+def test_growth_equals_the_change_in_hypervolume():
+    from matengine.composites.planner import growth
+    rng = np.random.default_rng(4)
+    for _ in range(100):
+        front = rng.random((rng.integers(0, 12), 2)) * [2, 3]
+        new = rng.random((5, 2)) * [2.4, 3.5]
+        direct = [evolution.hypervolume(np.r_[front, [p]]) - evolution.hypervolume(front) for p in new]
+        assert growth(new[:, 0], new[:, 1], front) == pytest.approx(direct, abs=1e-12)
+
+
+def test_ratio_model_matches_a_textbook_gaussian_process():
+    from matengine.composites.planner import Ratio
+    rng = np.random.default_rng(5)
+    x = designs.random_designs(60, rng)
+    s = np.c_[designs.fraction(x), rng.random((60, 2))]
+    y = 0.2 * np.sin(3 * s[:, 1]) + 0.1 * x[:, 5]
+    r = Ratio(settings=1).fit(x[:40], s[:40], y[:40])
+    a, b = (s - r.center) / r.spread, x * np.sqrt(designs.SIZE / 400)
+    square = lambda p, q: ((p[:, None] - q[None]) ** 2).sum(-1)
+    k = r.smooth[0] ** 2 * np.exp(-square(a, a) / 2 / r.reach[0] ** 2) + r.rough[0] ** 2 * np.exp(-square(b, b) / 2 / (r.pixel_reach[0] / 2) ** 2)
+    inv = np.linalg.inv(k[:40, :40] + r.noise[0] ** 2 * np.eye(40))
+    offset = inv.sum(0) @ y[:40] / inv.sum()
+    cross = k[40:, :40]
+    mean, sd = r.predict(x[40:], s[40:])
+    var = k[0, 0] + r.noise[0] ** 2 - (cross @ inv * cross).sum(1) + (1 - cross @ inv.sum(0)) ** 2 / inv.sum()
+    assert mean == pytest.approx(offset + cross @ inv @ (y[:40] - offset)) and sd == pytest.approx(np.sqrt(var))
+
+
+def test_planner_unlearns_the_bias_of_a_cheap_test():
+    """A cheap test that rewards the wrong pixels must not mislead the search once a few full tests are in."""
+    from matengine.composites.planner import FULL, MINI, Search
+    weight = np.random.default_rng(6).normal(size=(2, designs.K)) * [[0.03], [0.05]]
+    stiffness = lambda p: 1e9 * (0.1 + 1.6 * (np.asarray(p).mean((1, 2)) - 0.45))
+    tough = lambda x, cheap: 1e6 * np.exp(1.2 - 2.2 * (designs.fraction(x) - 0.5) + x @ weight[0] + (x @ weight[1] if cheap else 0))
+    search = Search(0, tests=(MINI, FULL), counts=(300, 10), first=300, stiffness=stiffness)
+    for test, x in search:
+        assert designs.valid(x).all()
+        search.tell(tough(x, test is MINI))
+        if len(search.order) == 60:
+            break
+    x, f = search.results
+    assert len({b.tobytes() for b in x}) == 60                      # no design is fully tested twice
+    direct = evolution.drive(evolution.nsga2(designs.random_designs(10, np.random.default_rng(7)), 600, batch=10, seed=0),
+                             lambda x: np.c_[stiffness(designs.expand(x)), tough(x, False)])
+    assert evolution.hypervolume(f) > direct.growth()[-1]           # better with 60 full tests than the plain search with 600

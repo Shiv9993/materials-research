@@ -10,7 +10,7 @@ The authors describe it in Note S3 of arXiv:2302.01078 but published no code, so
 The fitted material constants are not in the paper. `Material` holds values inside its published ranges (Tables S9, S10) that reproduce
 the three base-material measurements it fits first (Table S2).
 """
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 import numpy as np
 from numba import njit

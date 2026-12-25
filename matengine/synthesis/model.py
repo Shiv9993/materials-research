@@ -177,7 +177,7 @@ class RecipeModel:
             # expected distance of each recipe to the predicted mixture, relative to an average recipe of the mixture
             k, q = torch.from_numpy(near), torch.tensor(p, dtype=torch.float32)
             odd = (torch.cdist(self._quantile[k], self._quantile[k], p=1) @ q / 12 / t.rank.mean()
-                   + torch.cdist(self._scaled[k], self._scaled[k]) @ q / t.euclid.mean()).numpy()
+                   + torch.cdist(self._scaled[k], self._scaled[k]) @ q / t.typical_euclid).numpy()
             odd = odd / (p @ odd)
             p = p * np.exp(-tilt * (odd - odd.min()))
             p /= p.sum()
@@ -186,7 +186,7 @@ class RecipeModel:
     # ------------------------------------------------------------ storage (plain arrays, no pickles)
     def save(self, path):
         arrays = {f"{i}/{k}": v.numpy() for i, m in enumerate(self.members) for k, v in m.state_dict().items()}
-        meta = json.dumps(dict(members=len(self.members), train_seconds=round(self.seconds, 1)))
+        meta = json.dumps(dict(members=len(self.members), train_seconds=round(self.seconds, 1), typical_euclid=self.tables.typical_euclid))
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         np.savez_compressed(path, rows=self.tables.rows.astype(np.int32), meta=np.array(meta), **arrays)
 
@@ -196,7 +196,7 @@ class RecipeModel:
         with np.load(path) as f:
             meta = json.loads(str(f["meta"]))
             self._index(f["rows"])
-            self.seconds = meta["train_seconds"]
+            self.seconds, self.tables.typical_euclid = meta["train_seconds"], meta["typical_euclid"]
             for i in range(meta["members"]):
                 state = {k.split("/", 1)[1]: torch.from_numpy(f[k]) for k in f.files if k.startswith(f"{i}/")}
                 m = Attention(len(state["mean"]))

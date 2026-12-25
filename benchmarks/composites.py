@@ -2,8 +2,13 @@
 
     python benchmarks/composites.py nsga2 --seeds 0 1        # MIT's modified NSGA-II, 20,000 simulations; sets the target
     python benchmarks/composites.py nmo --seeds 0 1 2 3      # MIT's network-guided search (NMO)
+    python benchmarks/composites.py ours --seeds 0 1 2 3 4   # the planner of this package, until 1,000 full simulations
+    python benchmarks/composites.py summary                  # simulations each search needs to reach the target
+
+Settings of the planner were chosen on seeds from 100 upwards. Seeds 0 to 9 are for the comparison only.
 """
 import argparse
+import json
 import os
 import sys
 import time
@@ -208,20 +213,82 @@ def nmo_seeds(seeds, device, budget, hours):
         say(f"{name} finished: " + ", ".join(f"{int(r[0])}: {r[3] / 1e15:.4f}" for r in g[np.isin(g[:, 0], [10, 50, 100, 200, 500, 1000, 1500, 2000, 2500, 3000, 4000, 5000]) | (np.arange(len(g)) == len(g) - 1)]))
 
 
+def ours(seeds, device, budget, hours):
+    from matengine.composites.gpu import ToughnessTester
+    from matengine.composites.planner import Search
+    check(ToughnessTester(M, device=device))
+    begin, last = time.time(), [time.time()]
+
+    def report(name, track):
+        n = track.count(FULL)
+        if n % 50 == 0:
+            say(f"{name}: {n} full simulations, hypervolume {track.curve[-1][3] / 1e15:.4f}e15, {(time.time() - begin) / 60:.0f} min")
+        if time.time() - last[0] > 300:
+            last[0] = time.time()
+            save_tracks({k: v for k, v in tracks.items() if v.curve}, OUT / f"ours_gpu{device}.npz")
+
+    tracks = {}
+    searches = {f"ours {s}": Search(s, stiffness=lambda p: youngs_modulus(p, M, device=f"cuda:{device}")) for s in seeds}
+    Lab(device).race(searches, lambda n, t: tracks.setdefault(n, t) is None or t.count(FULL) >= budget or time.time() - begin > hours * 3600, report)
+    save_tracks(tracks, OUT / f"ours_gpu{device}.npz")
+
+
+def runs():
+    """{method: [(simulations, cost of cheaper tests in full simulations, hypervolume in 1e15)]} of every saved run."""
+    out, work = {"nsga2": [], "nmo": [], "ours": []}, []
+    for f in sorted(OUT.glob("nsga2_*.npz")):
+        d = np.load(f)
+        a = Archive()
+        a.add(np.unpackbits(d["x"], axis=1)[:, :55], d["f"])
+        g = a.growth() / 1e15
+        out["nsga2"].append(np.c_[np.arange(1, len(g) + 1), np.zeros(len(g)), g])
+        work.append(d["work"] / len(g))
+    unit = float(np.mean(work))                                     # element-steps of an average full simulation of the baseline
+    for f in sorted([*OUT.glob("nmo_gpu*.npz"), *OUT.glob("ours_gpu*.npz")]):
+        d = np.load(f)
+        for k in d.files:
+            if k.endswith(" curve"):
+                c = d[k]
+                out[k.split()[0]].append(np.c_[c[:, 0], c[:, 2] / unit, c[:, 3] / 1e15])
+    return out
+
+
+def summary():
+    data = runs()
+    target = float(np.mean([c[-1, 2] for c in data["nsga2"]]))
+    table = {"target hypervolume, 1e15 N2/m4": round(target, 4), "target": "mean of NSGA-II after " + ", ".join(str(int(c[-1, 0])) for c in data["nsga2"]) + " simulations"}
+    for name, curves in data.items():
+        rows = []
+        for c in curves:
+            hit = np.flatnonzero(c[:, 2] >= target)
+            rows.append([c[hit[0], 0], c[hit[0], 0] + c[hit[0], 1]] if len(hit) else [np.nan, np.nan])
+        rows = np.array(rows)
+        at = lambda n: [round(float(c[c[:, 0] <= n][-1, 2]), 4) for c in curves if c[-1, 0] >= n]
+        table[name] = {"runs": len(curves), "reached the target": int(np.isfinite(rows[:, 0]).sum()) if len(rows) else 0,
+                       "full simulations to target": [None if np.isnan(v) else int(v) for v in rows[:, 0]] if len(rows) else [],
+                       "including cheaper tests": [None if np.isnan(v) else round(float(v), 1) for v in rows[:, 1]] if len(rows) else [],
+                       "hypervolume": {n: at(n) for n in (10, 50, 100, 200, 500, 1000, 2000, 3000, 5000, 10000, 20000) if at(n)}}
+    (OUT / "summary.json").write_text(json.dumps(table, indent=1) + "\n")
+    print(json.dumps(table, indent=1))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("task", choices=["nsga2", "nmo"])
+    ap.add_argument("task", choices=["nsga2", "nmo", "ours", "summary"])
     ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1])
-    ap.add_argument("--budget", type=int, default=None, help="full simulations per seed (default 20000 for nsga2, 5000 for nmo)")
+    ap.add_argument("--budget", type=int, default=None, help="full simulations per seed (default 20000 for nsga2, 5000 for nmo, 1000 for ours)")
     ap.add_argument("--hours", type=float, default=8.0, help="stop and save after this time")
     ap.add_argument("--gpus", type=int, default=2)
     a = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
+    if a.task == "summary":
+        return summary()
     context = get_context("spawn")
     if a.task == "nsga2":
         jobs = [context.Process(target=nsga2, args=(s, i % a.gpus, a.budget or 20000, a.hours)) for i, s in enumerate(a.seeds)]
     else:
-        jobs = [context.Process(target=nmo_seeds, args=(a.seeds[i::a.gpus], i, a.budget or 5000, a.hours)) for i in range(a.gpus)]
+        task, budget = (nmo_seeds, 5000) if a.task == "nmo" else (ours, 1000)
+        jobs = [context.Process(target=task, args=(a.seeds[i::a.gpus], i, a.budget or budget, a.hours)) for i in range(min(a.gpus, len(a.seeds)))]
     for j in jobs:
         j.start()
     for j in jobs:
