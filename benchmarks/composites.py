@@ -313,8 +313,8 @@ def summary():
                 "seconds of planning": round(float(np.mean([level(c, hit, 3) for c in curves]))) if np.isfinite(curves[0][-1, 3]) else None}
             row["to reach the targets"][name + ", each run"] = [None if a is None else round(float(a), 1) for a in alone]
         row["hypervolume at work (mean, standard deviation)"] = {
-            n: [round(float(f([level(c, n) for c in curves])), 3) for f in (np.mean, np.std)]
-            for n in (10, 20, 50, 100, 150, 200, 300, 500, 1000, 2000, 3000, 5000, 10000, 20000) if n <= ends[k]}
+            n: [round(float(f([level(c, ends[k] if n == "end" else n) for c in curves])), 3) for f in (np.mean, np.std)]
+            for n in (10, 20, 50, 100, 150, 200, 300, 500, 1000, 2000, 3000, 5000, 10000, 20000, "end") if n == "end" or n <= ends[k]}
     (OUT / "summary.json").write_text(json.dumps(out, indent=1) + "\n")
     print(json.dumps(out, indent=1))
 

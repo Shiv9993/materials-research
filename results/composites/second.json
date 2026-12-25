@@ -1,0 +1,51 @@
+{
+ "designs simulated twice": 391,
+ "median size of the change of toughness": 0.002,
+ "share that changes by more than 10 %": 0.118,
+ "hypervolume of the best designs, first and second simulation": {
+  "nsga2": {
+   "20000": [
+    4.44,
+    4.194
+   ]
+  },
+  "nmo": {
+   "1285": [
+    3.964,
+    3.697
+   ]
+  },
+  "ours": {
+   "50": [
+    3.517,
+    3.438
+   ],
+   "100": [
+    4.195,
+    4.09
+   ],
+   "150": [
+    4.455,
+    4.386
+   ],
+   "200": [
+    4.602,
+    4.597
+   ],
+   "300": [
+    4.824,
+    4.789
+   ]
+  }
+ },
+ "work of the planner to reach the others' end, first and second simulation": {
+  "nsga2": [
+   143.2,
+   118.6
+  ],
+  "nmo": [
+   73.6,
+   61.2
+  ]
+ }
+}
