@@ -3,9 +3,11 @@
     python -m matengine recipe CHA "C[N+](C)(C)C12CC3CC(CC(C3)C1)C2"     synthesis recipes for a zeolite and a template
     python -m matengine next results.csv --maximise                      which experiment to run next
     python -m matengine route contacts.csv --prove                       shortest probe path through measured points
+    python -m matengine composite --stiffness 0.8                        toughest known composite with at least this stiffness (GPa)
 """
 import argparse
 import csv
+import os
 import sys
 from pathlib import Path
 
@@ -109,6 +111,33 @@ def path(a):
         out.writerow([i + 1, *(f"{v:.6g}" for v in x[i])])
 
 
+def composite(a):
+    from .composites.designs import N, expand
+    if a.simulate:
+        from .composites.simulator import tensile_test, specimen
+        from .composites.stiffness import youngs_modulus
+        with open(a.simulate, newline="", encoding="utf-8-sig") as f:
+            rows = [[c.strip() for c in r] for r in csv.reader(f) if r]
+        if len(rows) != N or any(len(r) != N or set(r) - {"0", "1"} for r in rows):
+            raise ValueError(f"{a.simulate} must hold {N} rows of {N} cells, 1 for rigid and 0 for soft")
+        patterns = np.array(rows, np.uint8)[None]
+        e, t = youngs_modulus(patterns), np.array([tensile_test(specimen(patterns[0]))[0]])
+    else:
+        with np.load(a.library) as f:
+            patterns, e, t = expand(np.unpackbits(f["x"], axis=1)[:, :55]), f["stiffness"], f["toughness"]
+        fits = np.flatnonzero((e >= (a.stiffness or 0) * 1e9) & (t >= (a.toughness or 0) * 1e6))
+        if not len(fits):
+            raise ValueError(f"no verified design is that stiff and tough; the library covers up to {e.max() / 1e9:.2f} GPa and {t.max() / 1e6:.2f} MJ/m3")
+        by = e if a.toughness and not a.stiffness else t if a.stiffness and not a.toughness else e * t
+        best = fits[np.argsort(-by[fits], kind="stable")[:a.n]]
+        patterns, e, t = patterns[best], e[best], t[best]
+    if a.save:
+        np.savetxt(a.save, patterns[0], "%d", ",")
+    for p, m, w in zip(patterns, e, t):
+        print(f"stiffness {m / 1e9:.3f} GPa, toughness {w / 1e6:.3f} MJ/m3, rigid fraction {p.mean():.2f}")
+        print("\n".join("".join("##" if c else "  " for c in r) + "|" for r in p))
+
+
 def train(a):
     from .synthesis import RecipeModel, Recipes, Structures
     recipes, structures = Recipes.load(), Structures.load()
@@ -138,12 +167,23 @@ def main():
     p.add_argument("--start", type=int, default=1, help="row to start from, counted from 1")
     p.add_argument("--prove", action="store_true", help="also compute the shortest possible length")
     p.set_defaults(run=path)
+    c = sub.add_parser("composite", help="look up the best simulated stiff and tough patterns, or simulate your own")
+    c.add_argument("--stiffness", type=float, help="smallest acceptable Young's modulus in GPa")
+    c.add_argument("--toughness", type=float, help="smallest acceptable toughness in MJ/m3")
+    c.add_argument("-n", type=int, default=1, help="number of designs to show")
+    c.add_argument("--save", help="write the first pattern as a CSV of 20 x 20 cells, 1 rigid and 0 soft")
+    c.add_argument("--simulate", metavar="CSV", help="simulate the pattern in this file instead (about 20 s)")
+    c.add_argument("--library", default=MODELS / "composites.npz")
+    c.set_defaults(run=composite)
     t = sub.add_parser("train", help="fit the recipe model on every published recipe (a few minutes on a laptop)")
     t.add_argument("--output", default=MODELS / "recipes_all.npz")
     t.set_defaults(run=train)
     a = ap.parse_args()
     try:
         a.run(a)
+        sys.stdout.flush()
+    except BrokenPipeError:                                         # the reader, for example `head`, has seen enough
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
     except (KeyError, ValueError, OSError) as e:
         sys.exit(f"error: {e if isinstance(e, OSError) else e.args[0]}")
 

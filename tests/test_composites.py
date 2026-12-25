@@ -68,6 +68,14 @@ def test_search_improves_on_a_toy_problem():
     assert len(a.x) == 200 and len(a.seen) == 200 and g[-1] > g[9]
 
 
+def test_quarter_specimen_estimates_the_stiffness():
+    from matengine.composites.stiffness import fast_modulus
+    x = designs.expand(designs.random_designs(30, np.random.default_rng(2)))
+    error = np.log(fast_modulus(x) / youngs_modulus(x))
+    assert abs(error.mean()) < 0.02 and error.std() < 0.04
+    assert fast_modulus(np.ones((1, 20, 20), np.uint8))[0] == pytest.approx(simulator.Material().stiffness[1], rel=1e-9)
+
+
 def test_growth_equals_the_change_in_hypervolume():
     from matengine.composites.planner import growth
     rng = np.random.default_rng(4)

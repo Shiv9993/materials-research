@@ -60,7 +60,34 @@ def experiments():
     fig.savefig(ROOT / "docs/img/experiments.png", bbox_inches="tight")
 
 
+def composites():
+    from composites import runs
+    data, target = runs(), json.loads((ROOT / "results/composites/summary.json").read_text())["target hypervolume, 1e15 N2/m4"]
+    series = [("nsga2", "NSGA-II", AQUA), ("nmo", "MIT's network-guided search", ORANGE), ("ours", "This work", BLUE)]
+    fig, ax = plt.subplots(figsize=(7.2, 4.4), layout="constrained")
+    ax.axhline(target, color=MUTED, lw=1.5, ls=(0, (6, 4)), zorder=1)
+    for key, label, color in series:
+        for i, c in enumerate(data[key]):
+            ax.step(c[:, 0] + c[:, 1], c[:, 2], where="post", color=color, lw=2, alpha=.8, label=None if i else f"{label}, {len(data[key])} runs", solid_capstyle="round")
+    ax.set_xscale("log")
+    ax.set_xlim(4, 25000)
+    ax.set_ylim(0)
+    ax.set_xticks([5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 20000], ["5", "10", "20", "50", "100", "200", "500", "1,000", "2,000", "5,000", "20,000"])
+    ax.minorticks_off()
+    ax.text(4.4, target, f"target {target:.2f}: NSGA-II after 20,000", color=MUTED, fontsize=9, va="bottom")
+    ax.set_xlabel("Simulation work, in full simulations (cheaper tests included)")
+    ax.set_ylabel("Area under the best trade-offs (10$^{15}$ N$^2$/m$^4$)")
+    ax.grid(axis="y", color=GRID, lw=.8)
+    ax.set_axisbelow(True)
+    ax.tick_params(length=0)
+    ax.legend(frameon=False, loc="lower right")
+    ax.set_title("Search for stiff and tough composites", pad=12)
+    fig.savefig(ROOT / "docs/img/composites.png")
+
+
 if __name__ == "__main__":
     (ROOT / "docs/img").mkdir(parents=True, exist_ok=True)
     recipes()
     experiments()
+    if (ROOT / "results/composites/summary.json").exists():
+        composites()

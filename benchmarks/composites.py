@@ -2,8 +2,9 @@
 
     python benchmarks/composites.py nsga2 --seeds 0 1        # MIT's modified NSGA-II, 20,000 simulations; sets the target
     python benchmarks/composites.py nmo --seeds 0 1 2 3      # MIT's network-guided search (NMO)
-    python benchmarks/composites.py ours --seeds 0 1 2 3 4   # the planner of this package, until 1,000 full simulations
+    python benchmarks/composites.py ours --seeds 0 1 2 3 4   # the planner of this package, until 300 full simulations
     python benchmarks/composites.py summary                  # simulations each search needs to reach the target
+    python benchmarks/composites.py library                  # best designs of all runs -> models/composites.npz
 
 Settings of the planner were chosen on seeds from 100 upwards. Seeds 0 to 9 are for the comparison only.
 """
@@ -21,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from matengine.composites.designs import expand, random_designs  # noqa: E402
 from matengine.composites.evolution import Archive, best_first, hypervolume, offspring  # noqa: E402
 from matengine.composites.planner import FULL  # noqa: E402
-from matengine.composites.simulator import Material  # noqa: E402
+from matengine.composites.simulator import Material, tensile_test  # noqa: E402
 from matengine.composites.stiffness import youngs_modulus  # noqa: E402
 
 M = Material()
@@ -34,12 +35,13 @@ def say(*a):
     print(time.strftime("[%H:%M:%S]"), *a, flush=True)
 
 
-def check(tester):
+def check(tester, test=FULL):
     """The GPU must agree with the reference simulator before any result counts."""
     x = random_designs(12, np.random.default_rng(0))
     x = x[np.argsort(expand(x).mean((1, 2)))]
-    error = np.abs(np.log(tester.run(expand(x)) / 1e6 / CHECK))
-    say(f"check against the reference simulator: median deviation {np.median(error):.2%}, largest {error.max():.2%}")
+    reference = CHECK if test == FULL else np.array([tensile_test(test.build(p), test.material(M), every=test.every)[0] / 1e6 for p in expand(x)])
+    error = np.abs(np.log(tester.run(expand(x)) / 1e6 / reference))
+    say(f"check of {test} against the reference simulator: median deviation {np.median(error):.2%}, largest {error.max():.2%}")
     if np.median(error) > 0.02 or error.max() > 0.2:
         raise SystemExit("the GPU simulator disagrees with the reference")
     tester.work = 0
@@ -185,6 +187,8 @@ def save_tracks(tracks, path):
         x, f = t.search.results
         out.update({f"{name} x": np.packbits(x, axis=1), f"{name} f": f, f"{name} curve": np.array(t.curve)})
         out[f"{name} cost"] = np.array([[float(k.width), k.rate, *v] for k, v in t.cost.items()])
+        if hasattr(t.search, "t"):                                  # the planner also has cheaper tests: keep all of them
+            out.update({f"{name} tested x": np.packbits(t.search.x, axis=1), f"{name} tested e": t.search.e, f"{name} tested log t": t.search.t})
     np.savez_compressed(path, **out)
 
 
@@ -214,22 +218,23 @@ def nmo_seeds(seeds, device, budget, hours):
 
 
 def ours(seeds, device, budget, hours):
-    from matengine.composites.gpu import ToughnessTester
     from matengine.composites.planner import Search
-    check(ToughnessTester(M, device=device))
-    begin, last = time.time(), [time.time()]
+    begin, last, lab = time.time(), [time.time()], Lab(device)
+    searches = {f"ours {s}": Search(s, stiffness=lambda p: youngs_modulus(p, M, device=f"cuda:{device}")) for s in seeds}
+    for test in next(iter(searches.values())).tests:
+        check(lab.tester(test), test)
 
     def report(name, track):
         n = track.count(FULL)
-        if n % 50 == 0:
-            say(f"{name}: {n} full simulations, hypervolume {track.curve[-1][3] / 1e15:.4f}e15, {(time.time() - begin) / 60:.0f} min")
+        if n <= 50 or n % 50 == 0:
+            r = track.curve[-1]
+            say(f"{name}: {n} full simulations, cheaper ones worth {r[2] / (r[1] / n):.1f}, hypervolume {r[3] / 1e15:.4f}e15, {(time.time() - begin) / 60:.0f} min")
         if time.time() - last[0] > 300:
             last[0] = time.time()
             save_tracks({k: v for k, v in tracks.items() if v.curve}, OUT / f"ours_gpu{device}.npz")
 
     tracks = {}
-    searches = {f"ours {s}": Search(s, stiffness=lambda p: youngs_modulus(p, M, device=f"cuda:{device}")) for s in seeds}
-    Lab(device).race(searches, lambda n, t: tracks.setdefault(n, t) is None or t.count(FULL) >= budget or time.time() - begin > hours * 3600, report)
+    lab.race(searches, lambda n, t: tracks.setdefault(n, t) is None or t.count(FULL) >= budget or time.time() - begin > hours * 3600, report)
     save_tracks(tracks, OUT / f"ours_gpu{device}.npz")
 
 
@@ -267,27 +272,44 @@ def summary():
         table[name] = {"runs": len(curves), "reached the target": int(np.isfinite(rows[:, 0]).sum()) if len(rows) else 0,
                        "full simulations to target": [None if np.isnan(v) else int(v) for v in rows[:, 0]] if len(rows) else [],
                        "including cheaper tests": [None if np.isnan(v) else round(float(v), 1) for v in rows[:, 1]] if len(rows) else [],
-                       "hypervolume": {n: at(n) for n in (10, 50, 100, 200, 500, 1000, 2000, 3000, 5000, 10000, 20000) if at(n)}}
+                       "hypervolume": {n: at(n) for n in (10, 20, 50, 100, 200, 300, 500, 1000, 2000, 3000, 5000, 10000, 20000) if at(n)}}
     (OUT / "summary.json").write_text(json.dumps(table, indent=1) + "\n")
     print(json.dumps(table, indent=1))
 
 
+def library():
+    """The Pareto front of every design that had a full simulation in any run."""
+    x, f, source = [], [], []
+    for name in sorted(OUT.glob("*_*.npz")):
+        d = np.load(name)
+        pairs = [("nsga2", d["x"], d["f"])] if "x" in d.files else [(k.split()[0], d[k], d[k[:-1] + "f"]) for k in d.files if k.endswith(" x") and "tested" not in k]
+        for who, bits, values in pairs:
+            x.append(np.unpackbits(bits, axis=1)[:, :55])
+            f.append(values)
+            source += [who] * len(values)
+    x, f, source = np.concatenate(x), np.concatenate(f), np.array(source)
+    order = np.lexsort((-f[:, 1], -f[:, 0]))
+    front = order[f[order, 1] > np.maximum.accumulate(np.r_[-np.inf, f[order[:-1], 1]])]
+    np.savez_compressed(OUT.parents[1] / "models" / "composites.npz", x=np.packbits(x[front], axis=1), stiffness=f[front, 0], toughness=f[front, 1], source=source[front])
+    print(len(f), "designs simulated,", len(front), "on the front:", dict(zip(*np.unique(source[front], return_counts=True))))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("task", choices=["nsga2", "nmo", "ours", "summary"])
+    ap.add_argument("task", choices=["nsga2", "nmo", "ours", "summary", "library"])
     ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1])
-    ap.add_argument("--budget", type=int, default=None, help="full simulations per seed (default 20000 for nsga2, 5000 for nmo, 1000 for ours)")
+    ap.add_argument("--budget", type=int, default=None, help="full simulations per seed (default 20000 for nsga2, 5000 for nmo, 300 for ours)")
     ap.add_argument("--hours", type=float, default=8.0, help="stop and save after this time")
     ap.add_argument("--gpus", type=int, default=2)
     a = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
-    if a.task == "summary":
-        return summary()
+    if a.task in ("summary", "library"):
+        return {"summary": summary, "library": library}[a.task]()
     context = get_context("spawn")
     if a.task == "nsga2":
         jobs = [context.Process(target=nsga2, args=(s, i % a.gpus, a.budget or 20000, a.hours)) for i, s in enumerate(a.seeds)]
     else:
-        task, budget = (nmo_seeds, 5000) if a.task == "nmo" else (ours, 1000)
+        task, budget = (nmo_seeds, 5000) if a.task == "nmo" else (ours, 300)
         jobs = [context.Process(target=task, args=(a.seeds[i::a.gpus], i, a.budget or budget, a.hours)) for i in range(min(a.gpus, len(a.seeds)))]
     for j in jobs:
         j.start()
