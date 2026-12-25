@@ -120,7 +120,7 @@ def offspring(parents, F, n, seen, rng):
                 out.append(b)
                 if len(out) == n:
                     break
-    return np.array(out)
+    return np.array(out, np.uint8).reshape(-1, K)
 
 
 def hypervolume(F):

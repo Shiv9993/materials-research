@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "matengine"
+version = "0.1.0"
+description = "Fast, checkable models for materials research: synthesis recipes, self-driving labs and composite microstructures"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["numpy>=2.0", "scipy>=1.13", "numba>=0.60", "torch>=2.3", "rdkit>=2024.3"]
+
+[project.optional-dependencies]
+benchmarks = ["geomloss>=0.2.6", "scikit-learn>=1.4", "pandas>=2.2", "networkx>=3.2", "matplotlib>=3.8"]
+gpu = ["cupy-cuda12x>=13"]
+test = ["pytest>=8", "geomloss>=0.2.6"]
+
+[project.scripts]
+matengine = "matengine.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["matengine*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
