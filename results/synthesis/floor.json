@@ -1,0 +1,14 @@
+{
+ "halves": {
+  "materials": 146,
+  "other half of its own recipes": 0.1436,
+  "DiffSyn": 0.365,
+  "ours": 0.3394
+ },
+ "papers": {
+  "materials": 83,
+  "other papers on the same material": 0.5055,
+  "DiffSyn": 0.5568,
+  "ours": 0.5347
+ }
+}

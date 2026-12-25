@@ -1,0 +1,192 @@
+{
+ "agnp": {
+  "candidates": 164,
+  "top": 9,
+  "role": "development",
+  "ours": {
+   "mean": 23.5,
+   "median": 22.0,
+   "not reached": 0
+  },
+  "MIT GP": {
+   "mean": 28.6,
+   "median": 28.5,
+   "not reached": 0,
+   "ours vs this, %": [
+    -17.8,
+    -23.2,
+    -11.7
+   ]
+  },
+  "MIT RF": {
+   "mean": 38.3,
+   "median": 38.0,
+   "not reached": 0,
+   "ours vs this, %": [
+    -38.5,
+    -42.9,
+    -33.7
+   ]
+  },
+  "MIT GP, our exploration weight": {
+   "mean": 27.1,
+   "median": 26.0,
+   "not reached": 0,
+   "ours vs this, %": [
+    -13.1,
+    -19.3,
+    -6.6
+   ]
+  }
+ },
+ "autoam": {
+  "candidates": 100,
+  "top": 5,
+  "role": "test",
+  "ours": {
+   "mean": 22.1,
+   "median": 17.5,
+   "not reached": 0
+  },
+  "MIT GP": {
+   "mean": 28.1,
+   "median": 27.0,
+   "not reached": 0,
+   "ours vs this, %": [
+    -21.2,
+    -30.2,
+    -11.2
+   ]
+  },
+  "MIT RF": {
+   "mean": 39.1,
+   "median": 39.0,
+   "not reached": 0,
+   "ours vs this, %": [
+    -43.4,
+    -50.2,
+    -36.1
+   ]
+  },
+  "MIT GP, our exploration weight": {
+   "mean": 24.7,
+   "median": 20.0,
+   "not reached": 0,
+   "ours vs this, %": [
+    -10.4,
+    -22.0,
+    3.4
+   ]
+  }
+ },
+ "crossed_barrel": {
+  "candidates": 600,
+  "top": 30,
+  "role": "test",
+  "ours": {
+   "mean": 126.3,
+   "median": 123.5,
+   "not reached": 0
+  },
+  "MIT GP": {
+   "mean": 136.8,
+   "median": 138.0,
+   "not reached": 0,
+   "ours vs this, %": [
+    -7.7,
+    -12.4,
+    -2.5
+   ]
+  },
+  "MIT RF": {
+   "mean": 140.9,
+   "median": 137.5,
+   "not reached": 0,
+   "ours vs this, %": [
+    -10.3,
+    -16.4,
+    -3.8
+   ]
+  }
+ },
+ "p3ht": {
+  "candidates": 178,
+  "top": 9,
+  "role": "development",
+  "ours": {
+   "mean": 47.3,
+   "median": 46.0,
+   "not reached": 0
+  },
+  "MIT GP": {
+   "mean": 60.6,
+   "median": 58.0,
+   "not reached": 0,
+   "ours vs this, %": [
+    -22.0,
+    -25.7,
+    -17.8
+   ]
+  },
+  "MIT RF": {
+   "mean": 55.3,
+   "median": 53.0,
+   "not reached": 0,
+   "ours vs this, %": [
+    -14.5,
+    -19.8,
+    -8.5
+   ]
+  },
+  "MIT GP, our exploration weight": {
+   "mean": 62.2,
+   "median": 63.0,
+   "not reached": 0,
+   "ours vs this, %": [
+    -23.9,
+    -27.9,
+    -19.8
+   ]
+  }
+ },
+ "perovskite": {
+  "candidates": 94,
+  "top": 5,
+  "role": "test",
+  "ours": {
+   "mean": 35.8,
+   "median": 35.0,
+   "not reached": 0
+  },
+  "MIT GP": {
+   "mean": 37.7,
+   "median": 37.5,
+   "not reached": 0,
+   "ours vs this, %": [
+    -5.2,
+    -14.0,
+    3.7
+   ]
+  },
+  "MIT RF": {
+   "mean": 45.8,
+   "median": 46.0,
+   "not reached": 4,
+   "ours vs this, %": [
+    -21.9,
+    -28.1,
+    -15.5
+   ]
+  },
+  "MIT GP, our exploration weight": {
+   "mean": 40.6,
+   "median": 38.5,
+   "not reached": 1,
+   "ours vs this, %": [
+    -11.8,
+    -19.4,
+    -3.9
+   ]
+  }
+ }
+}

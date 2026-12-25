@@ -1,4 +1,9 @@
-"""Command line: python -m matengine recipe CHA "C[N+](C)(C)C12CC3CC(CC(C3)C1)C2" """
+"""Command line.
+
+    python -m matengine recipe CHA "C[N+](C)(C)C12CC3CC(CC(C3)C1)C2"     synthesis recipes for a zeolite and a template
+    python -m matengine next results.csv --maximise                      which experiment to run next
+    python -m matengine route contacts.csv --prove                       shortest probe path through measured points
+"""
 import argparse
 import csv
 import sys
@@ -39,6 +44,71 @@ def recipe(a):
                      + [structures.zeolites[recipes.zeolite[r]], f"https://doi.org/{recipes.dois[recipes.doi[r]]}"])
 
 
+def table(path):
+    """Column names and numbers of a CSV file; empty cells become NaN."""
+    with open(path, newline="", encoding="utf-8-sig") as f:
+        rows = [r for r in csv.reader(f) if any(c.strip() for c in r)]
+    if not rows:
+        raise ValueError(f"{path} is empty")
+    try:
+        [float(c) for c in rows[0] if c.strip()]
+        names = [f"column {i + 1}" for i in range(len(rows[0]))]
+    except ValueError:
+        names, rows = [c.strip() for c in rows[0]], rows[1:]
+    if any(len(r) != len(names) for r in rows):
+        raise ValueError(f"{path}: every row needs {len(names)} cells")
+    try:
+        return names, np.array([[float(c) if c.strip() else np.nan for c in r] for r in rows]).reshape(-1, len(names))
+    except ValueError as e:
+        raise ValueError(f"{path}: {e}") from None
+
+
+def suggest(a):
+    from .lab.experiments import ExperimentPlanner
+    names, x = table(a.csv)
+    if a.target is not None and a.target not in names:
+        raise ValueError(f"no column named {a.target!r}; the columns are {', '.join(names)}")
+    t = len(names) - 1 if a.target is None else names.index(a.target)
+    inputs, y = np.delete(x, t, 1), x[:, t]
+    done, todo = np.flatnonzero(np.isfinite(y)), np.isnan(y).sum()
+    if len(done) < 2:
+        raise ValueError(f"at least two rows need a value in {names[t]!r}")
+    if not todo:
+        raise ValueError(f"every row already has a value in {names[t]!r}; leave it empty for the candidates")
+    planner = ExperimentPlanner(inputs, maximise=a.maximise, explore=a.explore)
+    for i in done:
+        planner.tell(i, y[i])
+    best = y[done].max() if a.maximise else y[done].min()
+    print(f"{len(done)} measured, {todo} candidates, best {names[t]} so far {best:.4g}", file=sys.stderr)
+    out = csv.writer(sys.stdout)
+    out.writerow(["row", *np.delete(names, t), f"expected {names[t]}", "uncertainty"])
+    for _ in range(min(a.n, todo)):
+        i = planner.ask()
+        mean, sd = planner.predict()
+        out.writerow([i + 1, *(f"{v:.6g}" for v in inputs[i]), f"{mean[i]:.4g}", f"{sd[i]:.2g}"])
+        planner.tell(i, mean[i])                                    # assume the expected value, so that a batch spreads out
+
+
+def path(a):
+    from .lab import exact, route
+    names, x = table(a.csv)
+    if len(names) < 2 or not np.isfinite(x[:, :2]).all():
+        raise ValueError("the first two columns must hold x and y of every point")
+    if not 1 <= a.start <= len(x):
+        raise ValueError(f"--start must be between 1 and {len(x)}")
+    D = route.distances(x[:, :2])
+    order, length = route.plan(D, a.start - 1)
+    note = ""
+    if a.prove and len(x) > 2:
+        best = exact.optimum(D, length * (1 + 1e-9) + 1e-12, a.start - 1)
+        note = f"; the shortest possible is {best:.6g} ({100 * max(length / best - 1, 0):.3f} % less)" if length > best * (1 + 1e-6) else "; proven shortest"
+    print(f"{len(x)} points, path length {length:.6g}{note}", file=sys.stderr)
+    out = csv.writer(sys.stdout)
+    out.writerow(["row", *names])
+    for i in order:
+        out.writerow([i + 1, *(f"{v:.6g}" for v in x[i])])
+
+
 def train(a):
     from .synthesis import RecipeModel, Recipes, Structures
     recipes, structures = Recipes.load(), Structures.load()
@@ -56,14 +126,26 @@ def main():
     r.add_argument("--seed", type=int, default=0)
     r.add_argument("--model", default=MODELS / "recipes_all.npz")
     r.set_defaults(run=recipe)
+    e = sub.add_parser("next", help="choose the next experiments from a CSV of candidates, some of them measured")
+    e.add_argument("csv", help="one row per candidate; the result column is empty where nothing was measured")
+    e.add_argument("--target", help="name of the result column (default: the last one)")
+    e.add_argument("--maximise", action="store_true", help="larger results are better (default: smaller)")
+    e.add_argument("-n", type=int, default=1, help="number of experiments to suggest")
+    e.add_argument("--explore", type=float, default=1.0, help="weight of the uncertainty; larger explores more")
+    e.set_defaults(run=suggest)
+    p = sub.add_parser("route", help="order the points of a CSV (x, y in the first two columns) into a short path")
+    p.add_argument("csv")
+    p.add_argument("--start", type=int, default=1, help="row to start from, counted from 1")
+    p.add_argument("--prove", action="store_true", help="also compute the shortest possible length")
+    p.set_defaults(run=path)
     t = sub.add_parser("train", help="fit the recipe model on every published recipe (a few minutes on a laptop)")
     t.add_argument("--output", default=MODELS / "recipes_all.npz")
     t.set_defaults(run=train)
     a = ap.parse_args()
     try:
         a.run(a)
-    except (KeyError, ValueError) as e:
-        sys.exit(f"error: {e.args[0]}")
+    except (KeyError, ValueError, OSError) as e:
+        sys.exit(f"error: {e if isinstance(e, OSError) else e.args[0]}")
 
 
 if __name__ == "__main__":

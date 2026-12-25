@@ -40,14 +40,15 @@ class Predictor:
     def __init__(self, device="cpu", seed=0, epochs=(100, 300)):
         torch.manual_seed(seed)
         self.device, self.epochs = device, epochs
-        self.nets = [network(16, [32, 64], 0).to(device), network(32, [64, 128, 128, 256, 256], 0.4).to(device)]
+        self.nets = [network(16, [32, 64], 0), network(32, [64, 128, 128, 256, 256], 0.4)]
+        self.nets = [n.to(device, memory_format=torch.channels_last) for n in self.nets]
         self.optimisers = [torch.optim.Adam(n.parameters(), 1e-3, weight_decay=w) for n, w in zip(self.nets, (1e-6, 1e-2))]
         self.mean, self.sd = np.zeros(2), np.ones(2)
         self.amp = device != "cpu"
         self.scalers = [torch.amp.GradScaler("cuda", enabled=self.amp) for _ in self.nets]
 
     def _images(self, x):
-        return torch.as_tensor(expand(x)[:, None].astype(np.float32), device=self.device) * 2 - 1
+        return (torch.as_tensor(expand(x)[:, None].astype(np.float32), device=self.device) * 2 - 1).to(memory_format=torch.channels_last)
 
     def fit(self, x, f):
         self.mean, self.sd = f.mean(0), f.std(0) + 1e-12

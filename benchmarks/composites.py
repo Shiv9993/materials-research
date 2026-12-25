@@ -1,6 +1,7 @@
 """Stiff and tough composites: how many full fracture simulations does a search need? Everything runs on the same simulator (needs a GPU).
 
     python benchmarks/composites.py nsga2 --seeds 0 1        # MIT's modified NSGA-II, 20,000 simulations; sets the target
+    python benchmarks/composites.py nmo --seeds 0 1 2 3      # MIT's network-guided search (NMO)
 """
 import argparse
 import os
@@ -51,18 +52,17 @@ class Direct:
         self.generator, self.stiffness, self.archive = generator, stiffness, Archive()
 
     def __iter__(self):
-        x = next(self.generator)
+        self.x = next(self.generator)
         while True:
-            yield FULL, x
-            f = np.c_[self.stiffness(expand(x)), self.toughness]
-            self.archive.add(x, f)
+            yield FULL, self.x
             try:
-                x = self.generator.send(f)
+                self.x = self.generator.send(self.f)
             except StopIteration:
                 return
 
     def tell(self, toughness):
-        self.toughness = toughness
+        self.f = np.c_[self.stiffness(expand(self.x)), toughness]
+        self.archive.add(self.x, self.f)
 
     @property
     def results(self):
@@ -174,17 +174,54 @@ def nsga2(seed, device, budget, hours, population=100):
     say(f"seed {seed} finished: " + ", ".join(f"{n}: {g[n - 1]:.4f}" for n in (10, 100, 500, 1000, 2000, 5000, 10000, 20000) if n <= len(g)))
 
 
+def save_tracks(tracks, path):
+    out = {}
+    for name, t in tracks.items():
+        x, f = t.search.results
+        out.update({f"{name} x": np.packbits(x, axis=1), f"{name} f": f, f"{name} curve": np.array(t.curve)})
+        out[f"{name} cost"] = np.array([[*map(float, (k.rows, k.cols, k.notch, k.rate)), *v] for k, v in t.cost.items()])
+    np.savez_compressed(path, **out)
+
+
+def nmo_seeds(seeds, device, budget, hours):
+    """MIT's NMO: networks trained on all full simulations so far propose the next ten designs."""
+    from matengine.composites.gpu import ToughnessTester
+    from matengine.composites.nmo import nmo
+    check(ToughnessTester(M, device=device))
+    begin, last = time.time(), [time.time()]
+    lab = Lab(device)
+    searches = {f"nmo {s}": Direct(nmo(start(s), budget, seed=s, device=f"cuda:{device}"), lambda p: youngs_modulus(p, M)) for s in seeds}
+
+    def report(name, track):
+        n = track.count(FULL)
+        if n % 100 == 0:
+            say(f"{name}: {n} simulations, hypervolume {track.curve[-1][3] / 1e15:.4f}e15, {(time.time() - begin) / 3600:.2f} h")
+        if time.time() - last[0] > 600:
+            last[0] = time.time()
+            save_tracks({k: v for k, v in tracks.items() if v.curve}, OUT / f"nmo_gpu{device}.npz")
+
+    tracks = {}
+    lab.race(searches, lambda n, t: tracks.setdefault(n, t) is None or t.count(FULL) >= budget or time.time() - begin > hours * 3600, report)
+    save_tracks(tracks, OUT / f"nmo_gpu{device}.npz")
+    for name, t in tracks.items():
+        g = np.array(t.curve)
+        say(f"{name} finished: " + ", ".join(f"{int(r[0])}: {r[3] / 1e15:.4f}" for r in g[np.isin(g[:, 0], [10, 50, 100, 200, 500, 1000, 1500, 2000, 2500, 3000, 4000, 5000]) | (np.arange(len(g)) == len(g) - 1)]))
+
+
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("task", choices=["nsga2"])
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("task", choices=["nsga2", "nmo"])
     ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1])
-    ap.add_argument("--budget", type=int, default=20000)
+    ap.add_argument("--budget", type=int, default=None, help="full simulations per seed (default 20000 for nsga2, 5000 for nmo)")
     ap.add_argument("--hours", type=float, default=8.0, help="stop and save after this time")
     ap.add_argument("--gpus", type=int, default=2)
     a = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     context = get_context("spawn")
-    jobs = [context.Process(target=nsga2, args=(s, i % a.gpus, a.budget, a.hours)) for i, s in enumerate(a.seeds)]
+    if a.task == "nsga2":
+        jobs = [context.Process(target=nsga2, args=(s, i % a.gpus, a.budget or 20000, a.hours)) for i, s in enumerate(a.seeds)]
+    else:
+        jobs = [context.Process(target=nmo_seeds, args=(a.seeds[i::a.gpus], i, a.budget or 5000, a.hours)) for i in range(a.gpus)]
     for j in jobs:
         j.start()
     for j in jobs:

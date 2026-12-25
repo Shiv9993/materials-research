@@ -4,6 +4,7 @@
 |---|---|---|
 | `data/synthesis/recipes.npz`, `data/synthesis/structures.npz` | [eltonpan/zeosyn_gen](https://github.com/eltonpan/zeosyn_gen) (DiffSyn; ZeoSyn recipes, structure descriptors, train/validation/test split), reformatted by `scripts/build_synthesis_data.py` | MIT |
 | `data/experiments/*.csv` | [PV-Lab/Benchmarking](https://github.com/PV-Lab/Benchmarking) (Liang et al. 2021; five experimental materials data sets), copied unchanged | MIT |
+| `data/experiments/mit_gp_crossed_barrel.npz` | same repository, `TopCount_collection_GP_Matern52_LCB2.npy`: the authors' own saved run of their Gaussian process, stored as integers | MIT |
 
 ## MIT licence
 
