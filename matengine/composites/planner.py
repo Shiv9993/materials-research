@@ -11,6 +11,7 @@
 """
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, replace
+from multiprocessing import get_context
 
 import numpy as np
 import torch
@@ -42,6 +43,7 @@ class Test:
 
 
 QUICK, MIDDLE, FULL = Test(80, 1600.0), Test(120, 400.0), Test()
+UNIT = 1.5783e9                                                     # element-steps of an average full test in the NSGA-II runs: the unit of work
 
 
 def _blur(sigma):
@@ -427,15 +429,20 @@ def simulate(job):
     return r[0], r[4] * build.size
 
 
-def run(search, full_tests, workers=None, report=None):
-    """Drive a search on CPU cores until it has done `full_tests` full tests. Returns its results."""
-    with ProcessPoolExecutor(workers) as pool:
+def run(search, work, processes=None, report=None):
+    """Drives a search on CPU cores until this much simulation work is done, in units of an average full test. Returns the fully tested designs
+    like `search.results`. report(search, work so far) is called after every batch of full tests."""
+    spent = 0.0
+    with ProcessPoolExecutor(processes, get_context("spawn")) as pool:
         for test, designs in search:
-            search.tell(np.array([t for t, _ in pool.map(simulate, [(test, b, search.material) for b in designs])]))
-            if report:
-                report(test, search)
-            if len(search.order) >= full_tests:
-                return search.results
+            out = np.array(list((map if processes == 1 else pool.map)(simulate, [(test, b, search.material) for b in designs])))
+            search.tell(out[:, 0])
+            spent += out[:, 1].sum() / UNIT
+            if test == search.tests[-1]:
+                if report:
+                    report(search, spent)
+                if spent >= work:
+                    return search.results
 
 
 def _pareto(F):

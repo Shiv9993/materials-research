@@ -2,7 +2,7 @@
 
     python benchmarks/composites.py nsga2 --seeds 0 1 2 3                               # MIT's modified NSGA-II, 20,000 simulations each
     python benchmarks/composites.py nmo --seeds 0 1 2 3                                 # MIT's network-guided search (NMO)
-    python benchmarks/composites.py ours --seeds 0 1 2 3 4 5 6 7 8 9 --processes 4      # this package, for the work of 300 full simulations
+    python benchmarks/composites.py ours --seeds 0 1 2 3 4 5 6 7 8 9 --processes 4      # this package, for the work of 280 full simulations
     python benchmarks/composites.py ours --seeds 10 11 12 13 14 15 16 17 18 19 --alone  # the same, one search at a time, for the elapsed time
     python benchmarks/composites.py summary                  # simulation work each method needs to reach the others' results
     python benchmarks/composites.py library                  # simulates the best designs of all runs again on the CPU -> models/composites.npz
@@ -22,12 +22,11 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from matengine.composites.designs import expand, random_designs  # noqa: E402
 from matengine.composites.evolution import Archive, best_first, hypervolume, offspring, rank_and_crowding  # noqa: E402
-from matengine.composites.planner import FULL  # noqa: E402
+from matengine.composites.planner import FULL, UNIT  # noqa: E402
 from matengine.composites.simulator import Material, tensile_test  # noqa: E402
 from matengine.composites.stiffness import youngs_modulus  # noqa: E402
 
 M = Material()
-UNIT = 1.4727e9                                                     # element-steps of an average full simulation in the two NSGA-II runs
 OUT = Path(os.environ.get("MATENGINE_RESULTS", Path(__file__).resolve().parents[1] / "results" / "composites"))
 # toughness in MPa of twelve random designs from the reference simulator (matengine/composites/simulator.py), for the start-up check
 CHECK = np.array([.592, .872, 1.067, 1.554, 1.040, 1.405, 1.073, .843, .384, .670, .502, .792])
@@ -391,7 +390,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("task", choices=["nsga2", "nmo", "ours", "summary", "library"])
     ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1])
-    ap.add_argument("--budget", type=int, default=None, help="simulations per seed (default 20000 for nsga2, 5000 for nmo; for ours 300, cheap tests included)")
+    ap.add_argument("--budget", type=int, default=None, help="simulations per seed (default 20000 for nsga2, 5000 for nmo; for ours 280, cheap tests included)")
     ap.add_argument("--hours", type=float, default=8.0, help="stop and save after this time")
     ap.add_argument("--gpus", type=int, default=2)
     ap.add_argument("--processes", type=int, default=None, help="share the seeds of nmo or ours among this many processes (default: one per GPU)")
@@ -404,7 +403,7 @@ def main():
     if a.task == "nsga2":
         jobs = [context.Process(target=nsga2, args=(s, i % a.gpus, a.budget or 20000, a.hours)) for i, s in enumerate(a.seeds)]
     else:
-        task, budget = (nmo_seeds, 5000) if a.task == "nmo" else (ours, 300)
+        task, budget = (nmo_seeds, 5000) if a.task == "nmo" else (ours, 280)
         n = min(a.processes or a.gpus, len(a.seeds))
         more = {"alone": a.alone} if a.task == "ours" else {}
         jobs = [context.Process(target=task, args=(a.seeds[i::n], i, i % a.gpus, a.budget or budget, a.hours), kwargs=more) for i in range(n)]

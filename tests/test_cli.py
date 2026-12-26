@@ -59,6 +59,22 @@ def test_composite(capsys, monkeypatch, tmp_path):
         main()
 
 
+def test_design_for_own_materials(capsys, monkeypatch, tmp_path):
+    from matengine.composites import planner
+    monkeypatch.setattr(planner, "simulate", lambda job: (1e6 * (1 + job[1].mean()), planner.UNIT))     # stands in for the fracture simulation
+    material, folder = tmp_path / "mine.json", tmp_path / "designs"
+    material.write_text('{"modulus": [2e6, 8e8, 3e8], "strength": [1e5, 5e6, 9e8]}')
+    monkeypatch.setattr("sys.argv", ["matengine", "design", str(material), "--work", "1", "--processes", "1", "--save", str(folder)])
+    main()
+    out, err = capsys.readouterr()
+    assert "strength outside the range" in err and "modulus" not in err and out.count("toughness") == len(list(folder.iterdir())) == 1
+    assert np.loadtxt(folder / "design_1.csv", int, delimiter=",").shape == (20, 20)
+    for text, message in (('{"strength": [1e5, 5e6]}', "strength needs 3 positive numbers"), ('{"color": 1}', "some of the keys stiffness, modulus")):
+        material.write_text(text)
+        with pytest.raises(SystemExit, match=message):
+            main()
+
+
 @pytest.mark.parametrize("args, message", [
     (["recipe", "XXX", "C"], "unknown zeolite"),
     (["recipe", "CHA", "C1CC"], "not a valid SMILES"),

@@ -113,6 +113,44 @@ def composites():
     fig.savefig(ROOT / "docs/img/composites.png")
 
 
+def new_materials():
+    from composites import level, reach
+    from new_materials import curves
+    work, lines = np.geomspace(0.04, 100, 600), {}                  # in % of the work of NMO
+    for number in (0, 101, 102, 103, 104):
+        nmo = curves("nmo", number)
+        end = min(c[-1, 1] for c in nmo)
+        target = np.mean([level(c, end) for c in nmo])
+        for kind in ("nmo", "known", "ours"):
+            tracks = curves(kind, number)
+            if tracks:
+                y = np.mean([level(c, work / 100 * reach(nmo, target)) for c in tracks], 0) / target
+                lines.setdefault(kind, []).append(np.where(work / 100 * reach(nmo, target) <= min(c[-1, 1] for c in tracks), y, np.nan))
+    fig, ax = plt.subplots(figsize=(7.2, 4.4), layout="constrained")
+    ax.axhline(1, color=MUTED, lw=1.5, ls=(0, (6, 4)), zorder=1)
+    ax.axvline(1, color=MUTED, lw=1.5, ls=(0, (2, 3)), zorder=1)
+    for kind, label, color in (("nmo", "MIT's NMO, starts from nothing", ORANGE), ("known", "Memory without planner", MUTED), ("ours", "This work, planner with memory", BLUE)):
+        for y in lines[kind] if kind != "known" else []:
+            ax.step(work, y, where="post", color=color, lw=1, alpha=.35)
+        n = np.isfinite(lines[kind]).all(0)
+        ax.step(work[n], np.mean(lines[kind], 0)[n], where="post", color=color, lw=2.5 if kind != "known" else 1.5, label=f"{label}, mean of {len(lines[kind])} materials")
+    ax.set_xscale("log")
+    ax.set_xlim(0.04, 110)
+    ax.set_ylim(0)
+    ax.text(1.06, .03, "1 % of NMO's work", color=MUTED, fontsize=9)
+    ax.text(.043, 1.02, "What NMO has at its end", color=MUTED, fontsize=9, va="bottom")
+    ax.set_xticks([.1, .2, .5, 1, 2, 5, 10, 20, 50, 100], ["0.1", "0.2", "0.5", "1", "2", "5", "10", "20", "50", "100"])
+    ax.minorticks_off()
+    ax.set_xlabel("Simulation work in % of what NMO needed on the same material (cheap tests included)")
+    ax.set_ylabel("Area under the best trade-offs, NMO's end = 1")
+    ax.grid(axis="y", color=GRID, lw=.8)
+    ax.set_axisbelow(True)
+    ax.tick_params(length=0)
+    ax.legend(frameon=False, loc="upper right")
+    ax.set_title("Search on five materials the memory has never seen", pad=12)
+    fig.savefig(ROOT / "docs/img/new_materials.png")
+
+
 if __name__ == "__main__":
     (ROOT / "docs/img").mkdir(parents=True, exist_ok=True)
     recipes()
@@ -120,3 +158,5 @@ if __name__ == "__main__":
     poses()
     if (ROOT / "results/composites/summary.json").exists():
         composites()
+    if (ROOT / "results/composites/new_materials/summary.json").exists():
+        new_materials()

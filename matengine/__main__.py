@@ -4,6 +4,7 @@
     python -m matengine next results.csv --maximise                      which experiment to run next
     python -m matengine route contacts.csv --prove                       shortest probe path through measured points
     python -m matengine composite --stiffness 0.8                        toughest known composite with at least this stiffness (GPa)
+    python -m matengine design material.json                             stiff and tough composites of your own two materials
 """
 import argparse
 import csv
@@ -111,6 +112,12 @@ def path(a):
         out.writerow([i + 1, *(f"{v:.6g}" for v in x[i])])
 
 
+def show(patterns, stiffness, toughness):
+    for p, m, w in zip(patterns, stiffness, toughness):
+        print(f"stiffness {m / 1e9:.3f} GPa, toughness {w / 1e6:.3f} MJ/m3, rigid fraction {p.mean():.2f}")
+        print("\n".join("".join("##" if c else "  " for c in r) + "|" for r in p))
+
+
 def composite(a):
     from .composites.designs import N, expand
     if a.simulate:
@@ -133,9 +140,33 @@ def composite(a):
         patterns, e, t = patterns[best], e[best], t[best]
     if a.save:
         np.savetxt(a.save, patterns[0], "%d", ",")
-    for p, m, w in zip(patterns, e, t):
-        print(f"stiffness {m / 1e9:.3f} GPa, toughness {w / 1e6:.3f} MJ/m3, rigid fraction {p.mean():.2f}")
-        print("\n".join("".join("##" if c else "  " for c in r) + "|" for r in p))
+    show(patterns, e, t)
+
+
+def design(a):
+    from .composites.designs import expand
+    from .composites.evolution import rank_and_crowding
+    from .composites.experience import Experience, Recall
+    from .composites.materials import read_material
+    from .composites.planner import run
+    material, unusual = read_material(a.material)
+    if unusual:
+        print(f"note: {', '.join(unusual)} outside the range of the materials the planner knows, so expect it to need more work", file=sys.stderr)
+
+    def report(search, work):
+        _, f = search.results
+        print(f"work {work:.1f} of {a.work:g}: tested stiffness {f[-1, 0] / 1e9:.3f} GPa, toughness {f[-1, 1] / 1e6:.3f} MJ/m3", file=sys.stderr, flush=True)
+
+    x, f = run(Recall(a.seed, Experience.load(), material=material), a.work, a.processes, report)
+    best = np.flatnonzero(rank_and_crowding(f)[0] == 0)
+    best = best[np.argsort(-f[best, 0])]
+    patterns = expand(x[best])
+    if a.save:
+        folder = Path(a.save)
+        folder.mkdir(parents=True, exist_ok=True)
+        for i, p in enumerate(patterns, 1):
+            np.savetxt(folder / f"design_{i}.csv", p, "%d", ",")
+    show(patterns, *f[best].T)
 
 
 def train(a):
@@ -175,6 +206,13 @@ def main():
     c.add_argument("--simulate", metavar="CSV", help="simulate the pattern in this file instead (about 20 s)")
     c.add_argument("--library", default=MODELS / "composites.npz")
     c.set_defaults(run=composite)
+    d = sub.add_parser("design", help="search stiff and tough patterns for two materials of your own")
+    d.add_argument("material", help="JSON file with constants in SI units, each for soft, rigid and interface; {} is the calibrated material")
+    d.add_argument("--work", type=float, default=10, help="simulation work to spend, in full simulations (each takes one core about 20 s)")
+    d.add_argument("--save", metavar="FOLDER", help="write every pattern found as a CSV of 20 x 20 cells, 1 rigid and 0 soft")
+    d.add_argument("--processes", type=int, default=os.cpu_count(), help="simulations side by side")
+    d.add_argument("--seed", type=int, default=0)
+    d.set_defaults(run=design)
     t = sub.add_parser("train", help="fit the recipe model on every published recipe (a few minutes on a laptop)")
     t.add_argument("--output", default=MODELS / "recipes_all.npz")
     t.set_defaults(run=train)

@@ -25,7 +25,7 @@ from matengine.composites.designs import K  # noqa: E402
 from matengine.composites.evolution import best_first, hypervolume  # noqa: E402
 from matengine.composites.experience import FILE, Experience, Recall  # noqa: E402
 from matengine.composites.materials import random_material  # noqa: E402
-from matengine.composites.planner import FULL, MIDDLE, QUICK, Model, Search, simulate  # noqa: E402
+from matengine.composites.planner import FULL, MIDDLE, QUICK, UNIT, Model, Search, simulate  # noqa: E402
 
 FOLDER = Path(os.environ.get("MATENGINE_RESULTS", Path(__file__).resolve().parents[1] / "results" / "composites")) / "practice"
 PER_MATERIAL = 60, 20                                               # designs to remember, and how many of them get middle tests everywhere
@@ -66,7 +66,7 @@ def drive(search, number, stop):
             break
     save(number, search.x, search.e, search.t)
     print(time.strftime("[%H:%M:%S]"), f"material {number}: hypervolume {hypervolume(search.results[1]) / 1e15:.3f}e15 after {len(search.order)} full tests, "
-          f"{len(search.x)} designs, {work / 1.58e9:.0f} units of work, {(time.time() - begin) / 60:.0f} min", flush=True)
+          f"{len(search.x)} designs, {work / UNIT:.0f} units of work, {(time.time() - begin) / 60:.0f} min", flush=True)
 
 
 def scratch(job):
