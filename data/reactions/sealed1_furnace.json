@@ -1,0 +1,332 @@
+[
+{
+"left": "TiO2 + NaCO2 + Eu2O3 + O2",
+"right": "NaEuTiO4 + CO2",
+"doi": "10.1007/s10008-014-2432-0"
+},
+{
+"left": "TiO2 + NaCO2 + Eu2O3 + O2",
+"right": "Na2Eu2Ti3O10 + CO2",
+"doi": "10.1007/s10008-014-2432-0"
+},
+{
+"left": "TiO + SrCO3 + O2",
+"right": "SrTiO3 + CO2",
+"doi": "10.1007/s10717-014-9572-7"
+},
+{
+"left": "Y2O3 + V2O5",
+"right": "YVO4",
+"doi": "10.1007/s10853-013-7445-z"
+},
+{
+"left": "KPO3 + Ce(PO3)3",
+"right": "KCe(PO3)4",
+"doi": "10.1016/S0040-6031(02)00575-0"
+},
+{
+"left": "MoO3 + MnCO3",
+"right": "MnMoO4 + CO2",
+"doi": "10.1016/S0167-2738(01)01013-X"
+},
+{
+"left": "PbO + SiO2",
+"right": "Si(PbO2)2",
+"doi": "10.1016/S0304-8853(00)00325-5"
+},
+{
+"left": "SiO2 + Al2O3",
+"right": "Al2SiO5",
+"doi": "10.1016/j.apsusc.2007.02.084"
+},
+{
+"left": "Al(HO)3 + Fe2O3",
+"right": "AlFeO3 + H2O",
+"doi": "10.1016/j.arabjc.2012.01.009"
+},
+{
+"left": "Rh2O3 + SrCO3 + O2",
+"right": "Sr2RhO4 + CO2",
+"doi": "10.1016/j.jallcom.2004.03.105"
+},
+{
+"left": "Rh2O3 + SrCO3 + O2",
+"right": "Sr4RhO6 + CO2",
+"doi": "10.1016/j.jallcom.2004.03.105"
+},
+{
+"left": "TiO2 + CaH8(NO5)2",
+"right": "CaTiO3 + H2O + NO2 + O2",
+"doi": "10.1016/j.jallcom.2008.09.065"
+},
+{
+"left": "Fe2O3 + WO2 + O2",
+"right": "Fe2WO6",
+"doi": "10.1016/j.jallcom.2008.09.163"
+},
+{
+"left": "MnO2 + B(HO)3 + Li2CO3",
+"right": "LiMnBO3 + CO2 + H2O + O2",
+"doi": "10.1016/j.jallcom.2010.01.065"
+},
+{
+"left": "TiO2 + Ba(NO3)2",
+"right": "BaTiO3 + NO2 + O2",
+"doi": "10.1016/j.jallcom.2012.06.026"
+},
+{
+"left": "FeO + TiP2O7 + TiO2",
+"right": "Ti2Fe(PO5)2",
+"doi": "10.1016/j.jallcom.2013.09.093"
+},
+{
+"left": "V2O5 + BaCO3",
+"right": "Ba2V2O7 + CO2",
+"doi": "10.1016/j.jallcom.2014.10.056"
+},
+{
+"left": "CdCO3 + GeO2",
+"right": "Cd2GeO4 + CO2",
+"doi": "10.1016/j.jallcom.2014.10.136"
+},
+{
+"left": "MgO + NH4H2PO4 + Li2CO3",
+"right": "LiMgPO4 + CO2 + H2O + NH3",
+"doi": "10.1016/j.jallcom.2014.11.178"
+},
+{
+"left": "WO3 + La2O3",
+"right": "La2W2O9",
+"doi": "10.1016/j.jcat.2016.09.001"
+},
+{
+"left": "Pr2O3 + WO3",
+"right": "Pr2W2O9",
+"doi": "10.1016/j.jcat.2016.09.001"
+},
+{
+"left": "Nd2O3 + WO3",
+"right": "Nd2W2O9",
+"doi": "10.1016/j.jcat.2016.09.001"
+},
+{
+"left": "Y2O3 + NH4H2PO4 + NaF",
+"right": "NaYPO4F + H2O + NH3",
+"doi": "10.1016/j.jlumin.2011.11.020"
+},
+{
+"left": "VO2 + MoO3",
+"right": "VMoO5",
+"doi": "10.1016/j.jpowsour.2007.02.089"
+},
+{
+"left": "LiF + NH4H2PO4 + V2O5",
+"right": "LiVPO4F + H2O + NH3 + O2",
+"doi": "10.1016/j.jpowsour.2011.10.144"
+},
+{
+"left": "LiF + VPO4",
+"right": "LiVPO4F",
+"doi": "10.1016/j.jpowsour.2014.04.087"
+},
+{
+"left": "Ta2O5 + GeO2 + Li2CO3",
+"right": "LiTaGeO5 + CO2",
+"doi": "10.1016/j.jssc.2004.05.043"
+},
+{
+"left": "SiO2 + Ta2O5 + Li2CO3",
+"right": "LiTaSiO5 + CO2",
+"doi": "10.1016/j.jssc.2004.05.043"
+},
+{
+"left": "Mn2O3 + LiH3O2 + O2",
+"right": "Li2MnO3 + H2O",
+"doi": "10.1016/j.jssc.2004.08.019"
+},
+{
+"left": "PbO + V2O5 + Bi2O3",
+"right": "VBiPbO5",
+"doi": "10.1016/j.jssc.2008.05.026"
+},
+{
+"left": "GeO2 + Nd2O3",
+"right": "Nd2GeO5",
+"doi": "10.1016/j.jssc.2008.06.029"
+},
+{
+"left": "Nd2O3 + SiO2",
+"right": "Nd2SiO5",
+"doi": "10.1016/j.jssc.2008.06.029"
+},
+{
+"left": "BaCO3 + IrO2",
+"right": "BaIrO3 + CO2",
+"doi": "10.1016/j.jssc.2009.07.056"
+},
+{
+"left": "CdO + KNO3 + B(HO)3",
+"right": "K3Cd(BO2)5 + H2O + NO2 + O2",
+"doi": "10.1016/j.jssc.2011.05.007"
+},
+{
+"left": "NH4H2PO4 + V2O5 + Li2CO3",
+"right": "Li2VPO6 + CO2 + H2O + NH3",
+"doi": "10.1016/j.jssc.2013.03.021"
+},
+{
+"left": "KVO3 + Y2O3 + KO2",
+"right": "K3YV2O8 + O2",
+"doi": "10.1016/j.jssc.2015.01.012"
+},
+{
+"left": "TiO2 + La2O3",
+"right": "La4Ti9O24",
+"doi": "10.1016/j.matchemphys.2004.12.035"
+},
+{
+"left": "K2CO3 + BaPHO4",
+"right": "KBaPO4 + CO2 + H2O",
+"doi": "10.1016/j.matchemphys.2008.11.050"
+},
+{
+"left": "CuO + Sm2O3 + BaCO3 + O2",
+"right": "Ba2SmCu3O7 + CO2",
+"doi": "10.1016/j.matchemphys.2009.08.039"
+},
+{
+"left": "TiO2 + Sr(NO3)2",
+"right": "SrTiO3 + NO2 + O2",
+"doi": "10.1016/j.matchemphys.2011.01.056"
+},
+{
+"left": "CaCO3 + ZrO2 + SiH2O3",
+"right": "Ca2Zr(SiO3)4 + CO2 + H2O",
+"doi": "10.1016/j.matchemphys.2013.05.049"
+},
+{
+"left": "B(HO)3 + Pb3O4 + BaCO3",
+"right": "Ba2B6PbO12 + CO2 + H2O + O2",
+"doi": "10.1016/j.matchemphys.2015.08.005"
+},
+{
+"left": "CuO + SrO2",
+"right": "SrCuO2 + O2",
+"doi": "10.1016/j.matchemphys.2016.03.043"
+},
+{
+"left": "MgO + Cu2O + V2O5",
+"right": "MgVCuO4",
+"doi": "10.1016/j.matchemphys.2016.04.079"
+},
+{
+"left": "MgO + TiO2",
+"right": "MgTi2O5",
+"doi": "10.1016/j.materresbull.2005.04.025"
+},
+{
+"left": "NaCO2 + Ta2O5 + O2",
+"right": "NaTaO3 + CO2",
+"doi": "10.1016/j.matlet.2005.04.043"
+},
+{
+"left": "V2O5 + Yb2O3",
+"right": "YbVO4",
+"doi": "10.1016/j.matlet.2005.10.091"
+},
+{
+"left": "KF + MgF2",
+"right": "KMgF3",
+"doi": "10.1016/j.nimb.2009.10.188"
+},
+{
+"left": "CaCO3 + SiO2 + Si3N4",
+"right": "CaSi2(NO)2 + CO2",
+"doi": "10.1016/j.optmat.2010.08.015"
+},
+{
+"left": "KBr + PbBr2",
+"right": "KPb2Br5",
+"doi": "10.1016/j.optmat.2010.10.018"
+},
+{
+"left": "SiO2 + Fe2O3 + Li2CO3",
+"right": "Li2FeSiO4 + CO2 + O2",
+"doi": "10.1016/j.physb.2013.02.019"
+},
+{
+"left": "PbO + V2O5 + BaCO3",
+"right": "Ba3V4PbO14 + CO2",
+"doi": "10.1016/j.solidstatesciences.2007.03.009"
+},
+{
+"left": "As2O5 + SrCO3",
+"right": "Sr2As2O7 + CO2",
+"doi": "10.1016/j.solidstatesciences.2009.08.019"
+},
+{
+"left": "Rb2CO3 + B(HO)3 + Li2CO3",
+"right": "RbLiB4O7 + CO2 + H2O",
+"doi": "10.1016/j.solidstatesciences.2015.11.001"
+},
+{
+"left": "Co3O4 + La(HO)3 + O2",
+"right": "LaCoO3 + H2O",
+"doi": "10.1016/j.ssi.2015.01.015"
+},
+{
+"left": "KF + FeF2",
+"right": "KFeF3",
+"doi": "10.1021/acs.chemmater.6b04181"
+},
+{
+"left": "VO2 + Li2SiO3",
+"right": "Li2VSiO5",
+"doi": "10.1021/cm051986k"
+},
+{
+"left": "MoO3 + TeO2 + Na2TeO3",
+"right": "Na2Te3Mo3O16",
+"doi": "10.1021/cm052614e"
+},
+{
+"left": "Na2CO3 + TiO2",
+"right": "Na8Ti5O14 + CO2",
+"doi": "10.1021/cm5035358"
+},
+{
+"left": "SeO2 + Y2O3 + V2O5",
+"right": "YV(SeO4)2",
+"doi": "10.1021/ic402929m"
+},
+{
+"left": "TeO2 + Y2O3 + V2O5",
+"right": "YV(TeO4)2",
+"doi": "10.1021/ic402929m"
+},
+{
+"left": "N2 + TiN + Sr2N",
+"right": "SrTiN2",
+"doi": "10.1021/ic971556z"
+},
+{
+"left": "SiO2 + KNO3 + Nb2O5",
+"right": "K3Nb3Si2O13 + NO2 + O2",
+"doi": "10.1021/jp204353e"
+},
+{
+"left": "Na2CO3 + V2O5",
+"right": "Na3VO4 + CO2",
+"doi": "10.1021/jp306315r"
+},
+{
+"left": "CsF + AgF2",
+"right": "Cs2AgF4",
+"doi": "10.1038/nmat1670"
+},
+{
+"left": "Fe3O4 + Li2CO3 + O2",
+"right": "LiFeO2 + CO2",
+"doi": "10.1149/1.1379743"
+}
+]

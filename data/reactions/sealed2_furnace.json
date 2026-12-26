@@ -1,0 +1,442 @@
+[
+{
+"left": "1.47 Y2O3 + 2.5 Al2O3 + 0.06 CeO2",
+"right": "1 Y2.94Ce0.06Al5O12 + 0.015 O2",
+"source": "https://www.mdpi.com/1996-1944/10/10/1180/pdf"
+},
+{
+"left": "1 BaCO3 + 2 (NH4)2HPO4 + 2 ZnO",
+"right": "1 BaZn2(PO4)2 + 1 CO2 + 3 H2O + 4 NH3",
+"source": "https://pubs.rsc.org/en/content/articlepdf/2019/ra/c9ra04442f"
+},
+{
+"left": "0.5 Lu2O3 + 1 Ga2O3 + 1 Gd2O3 + 1.5 Al2O3",
+"right": "1 LuGd2Ga2Al3O12",
+"source": "https://www.mdpi.com/2073-4352/10/9/844/pdf?version=1600769178"
+},
+{
+"left": "1 TiO2 + 1 Nb2O5",
+"right": "1 TiNb2O7",
+"source": "https://www.mdpi.com/2075-4701/11/6/983/pdf?version=1624259268"
+},
+{
+"left": "1 BaCO3 + 0.5 La2O3 + 1 MgO + 0.5 Nb2O5",
+"right": "1 BaLaMgNbO6 + 1 CO2",
+"source": "https://pubs.rsc.org/en/content/articlepdf/2018/ra/c8ra06048g"
+},
+{
+"left": "0.93 BaCO3 + 0.93 TiO2 + 0.035 Ho2O3 + 0.035 Gd2O3",
+"right": "1 (Ba0.93Gd0.0678Ho0.0022)(Ti0.93Ho0.0678Gd0.0022)O3 + 0.93 CO2",
+"source": "https://www.mdpi.com/1420-3049/27/21/7464/pdf?version=1667380022"
+},
+{
+"left": "0.5 Gd2O3 + 1 K2CO3 + 1 NH4H2PO4 + 1 WO3",
+"right": "1 K2Gd(PO4)(WO4) + 1 CO2 + 1.5 H2O + 1 NH3",
+"source": "https://www.mdpi.com/1996-1944/16/3/917/pdf?version=1674036629"
+},
+{
+"left": "1 BaCO3 + 0.85 TiO2 + 0.15 ZrO2",
+"right": "1 BaZr0.15Ti0.85O3 + 1 CO2",
+"source": "https://www.mdpi.com/1996-1944/13/15/3324/pdf?version=1596593287"
+},
+{
+"left": "0.666667 Mg3N2 + 0.333333 Ca3N2 + 1 AlN",
+"right": "1 CaMg2AlN3",
+"source": "https://pubs.rsc.org/en/content/articlepdf/2015/dt/c4dt03283g"
+},
+{
+"left": "3 Bi2O3 + 1 Fe2O3 + 2 TiO2 + 1 BiClO",
+"right": "1 Bi7Fe2Ti2O17Cl",
+"source": "https://www.mdpi.com/2073-4344/12/2/221/pdf?version=1645146065"
+},
+{
+"left": "3 SrCO3 + 2 B(HO)3",
+"right": "1 Sr3(BO3)2 + 3 CO2 + 3 H2O",
+"source": "https://www.mdpi.com/2073-4352/7/5/125/pdf?version=1493386582"
+},
+{
+"left": "0.96 SrCO3 + 0.02 Eu2O3 + 0.5 Si3N4 + 0.5 SiO2",
+"right": "1 Sr0.96Eu0.04Si2O2N2 + 0.96 CO2 + 0.01 O2",
+"source": "https://link.springer.com/content/pdf/10.1007/s00339-021-04598-3.pdf"
+},
+{
+"left": "5 Ba(NO3)2 + 2 Ta2O5",
+"right": "1 Ba5Ta4O15 + 12.5 O2 + 5 N2",
+"source": "https://link.springer.com/content/pdf/10.1039/c2pp25200g.pdf"
+},
+{
+"left": "0.5 Lu2O3 + 3 CaCO3 + 4 B(HO)3 + 3 Al(HO)3",
+"right": "1 Ca3Lu(AlO)3(BO3)4 + 3 CO2 + 10.5 H2O",
+"source": "https://pubs.rsc.org/en/content/articlepdf/2018/ra/c8ra08374f"
+},
+{
+"left": "0.5 Na2CO3 + 1 CeO2 + 2 NH4H2PO4 + 1.25 O2",
+"right": "1 NaCeP2O7 + 0.5 CO2 + 6 H2O + 1 N2",
+"source": "https://pubs.rsc.org/en/content/articlepdf/2023/ra/d3ra02231e"
+},
+{
+"left": "2 BaCO3 + 2 NH4H2PO4",
+"right": "1 Ba2P2O7 + 2 CO2 + 3 H2O + 2 NH3",
+"source": "https://link.springer.com/content/pdf/10.1007/s42452-020-2329-8.pdf"
+},
+{
+"left": "4 SrCO3 + 1 Nb2O5",
+"right": "1 Sr4Nb2O9 + 4 CO2",
+"source": "https://pubs.rsc.org/en/content/articlepdf/2023/ra/d3ra05519a"
+},
+{
+"left": "0.5 KHF2 + 1 NiF2 + 1 AlF3 + 0.5 KHO",
+"right": "1 KNiAlF6 + 0.5 H2O",
+"source": "https://pubs.rsc.org/en/content/articlepdf/2021/ra/d0ra10814f"
+},
+{
+"left": "0.5 Bi2O3 + 1 NH4Cl + 1 Ba(NO3)2",
+"right": "1 BaBiO2Cl + 2 H2O + 1.75 O2 + 1.5 N2",
+"source": "https://www.mdpi.com/2073-4352/12/10/1465/pdf?version=1666000456"
+},
+{
+"left": "4 B(HO)3 + 3 CaCO3 + 1.5 Ga2O3 + 0.5 Lu2O3",
+"right": "1 Ca3Lu(GaO)3(BO3)4 + 3 CO2 + 6 H2O",
+"source": "https://pubs.rsc.org/en/content/articlepdf/2018/ra/c8ra03289k"
+},
+{
+"left": "0.25 La2O3 + 0.5 BaCO3 + 0.166667 Co3O4 + 0.25 Fe2O3 + 0.166667 O2",
+"right": "1 Ba0.5La0.5Co0.5Fe0.5O3 + 0.5 CO2",
+"source": "https://www.mdpi.com/1996-1944/14/16/4656/pdf?version=1629290917"
+},
+{
+"left": "0.333333 Y2O3 + 1 Sb2O3 + 0.333333 YCl3",
+"right": "1 YSb2O4Cl",
+"source": "https://pubs.rsc.org/en/content/articlepdf/2022/ra/d1ra08382a"
+},
+{
+"left": "0.25098 Bi2O3 + 0.235 Na2CO3 + 1 TiO2 + 0.06 BaCO3",
+"right": "1 (Bi0.534Na0.5)0.94Ba0.06TiO3 + 0.295 CO2 + 0.02397 O2",
+"source": "https://link.springer.com/content/pdf/10.1007/s11434-013-5972-2.pdf"
+},
+{
+"left": "1 MgCO3 + 1 Fe2O3 + 3 TiO2",
+"right": "1 Fe2MgTi3O10 + 1 CO2",
+"source": "https://www.mdpi.com/1424-8220/16/3/292/pdf?version=1456565362"
+},
+{
+"left": "1 Lu2O3 + 1 WO3 + 1 MoO3",
+"right": "1 Lu2WMoO9",
+"source": "https://www.mdpi.com/2079-6412/11/4/403/pdf?version=1617938642"
+},
+{
+"left": "1.5 In2O3 + 2 TiO2 + 0.5 Al2O3",
+"right": "1 In3Ti2AlO10",
+"source": "https://link.springer.com/content/pdf/10.1007/s42452-019-0504-6.pdf"
+},
+{
+"left": "0.92 BaCO3 + 0.08 CaCO3 + 0.95 TiO2 + 0.05 ZrO2",
+"right": "1 Ba0.92Ca0.08Ti0.95Zr0.05O3 + 1 CO2",
+"source": "https://www.mdpi.com/1996-1944/16/3/945/pdf?version=1674194835"
+},
+{
+"left": "0.5 Fe2O3 + 0.5 Ta2O5 + 1 VO2",
+"right": "1 FeVTaO6",
+"source": "https://link.springer.com/content/pdf/10.1007/s10853-023-09168-x.pdf"
+},
+{
+"left": "1 SrCO3 + 0.5 La2O3 + 0.5 Al2O3",
+"right": "1 SrLaAlO4 + 1 CO2",
+"source": "https://pubs.rsc.org/en/content/articlepdf/2018/ra/c8ra06356g"
+},
+{
+"left": "0.5 Bi2O3 + 0.5 Gd2O3",
+"right": "1 BiGdO3",
+"source": "https://www.mdpi.com/1422-0067/17/9/1441/pdf?version=1473332429"
+},
+{
+"left": "1 LiP(HO2)2 + 0.8 MnO + 0.1 Fe2O3",
+"right": "1 LiMn0.8Fe0.2PO4 + 1 H2O + 0.05 O2",
+"source": "https://pubs.rsc.org/en/content/articlepdf/2022/ra/d2ra04427g"
+},
+{
+"left": "12 CaCO3 + 7 Al2O3",
+"right": "1 Ca12Al14O33 + 12 CO2",
+"source": "https://www.nature.com/articles/s41598-020-68073-4.pdf"
+},
+{
+"left": "2 CaCO3 + 4 La2O3 + 6 SiO2",
+"right": "1 Ca2La8(SiO4)6O2 + 2 CO2",
+"source": "https://www.nature.com/articles/s41598-019-51915-1.pdf"
+},
+{
+"left": "0.5 NiCO3 + 0.2 CoCO3 + 0.3 MnCO3 + 0.5 Li2CO3 + 0.25 O2",
+"right": "1 LiNi0.5Co0.2Mn0.3O2 + 1.5 CO2",
+"source": "https://www.mdpi.com/1996-1944/15/11/3931/pdf?version=1654152558"
+},
+{
+"left": "3 SrCO3 + 1 MgO + 2 SiO2",
+"right": "1 Sr3MgSi2O8 + 3 CO2",
+"source": "https://www.mdpi.com/2079-4991/12/15/2706/pdf?version=1659780558"
+},
+{
+"left": "1 CsF + 0.9 PbF2 + 0.1 KF",
+"right": "1 CsPb0.9K0.1F2.9",
+"source": "https://link.springer.com/content/pdf/10.1007/s40843-022-2146-2.pdf"
+},
+{
+"left": "1 ZnO + 0.5 Bi2O3 + 0.5 Sb2O3",
+"right": "1 ZnBiSbO4",
+"source": "https://www.mdpi.com/1422-0067/15/6/9459/pdf?version=1403149546"
+},
+{
+"left": "2 B(HO)3 + 1 CuO",
+"right": "1 CuB2O4 + 3 H2O",
+"source": "https://www.mdpi.com/1996-1944/14/14/4017/pdf?version=1626664136"
+},
+{
+"left": "1 CsI + 1 PbI2",
+"right": "1 CsPbI3",
+"source": "https://www.mdpi.com/2079-4991/11/7/1823/pdf?version=1626229327"
+},
+{
+"left": "0.25 Na2CO3 + 0.25 Sm2O3 + 3 CuO + 4 TiO2",
+"right": "1 Na0.5Sm0.5Cu3Ti4O12 + 0.25 CO2",
+"source": "https://www.mdpi.com/1996-1944/14/17/4805/pdf?version=1630906484"
+},
+{
+"left": "0.665 Nb2O5 + 0.67 TiO2",
+"right": "1 Nb1.33Ti0.67O4 + 0.3325 O2",
+"source": "https://www.nature.com/articles/srep05156.pdf"
+},
+{
+"left": "1 RbF + 2 SnF2",
+"right": "1 RbSn2F5",
+"source": "https://pubs.rsc.org/en/content/articlepdf/2019/cp/c8cp07206j"
+},
+{
+"left": "1 Ho2O3 + 1 CdO + 1 ZrO2",
+"right": "1 Ho2CdZrO6",
+"source": "https://link.springer.com/content/pdf/10.1007/s10832-012-9751-2.pdf"
+},
+{
+"left": "2 MnO2 + 0.5 Na2CO3",
+"right": "1 NaMn2O4 + 0.5 CO2 + 0.25 O2",
+"source": "https://pubs.acs.org/doi/pdf/10.1021/acsomega.0c01647"
+},
+{
+"left": "0.5 Ta2O5 + 1 CS2",
+"right": "1 TaS2 + 1 CO2 + 0.25 O2",
+"source": "https://pubs.acs.org/doi/pdf/10.1021/acsami.2c20261"
+},
+{
+"left": "3.2 Li2CO3 + 1.5 La2O3 + 1.4 ZrO2 + 0.3 Ta2O5",
+"right": "1 Li6.4La3Zr1.4Ta0.6O12 + 3.2 CO2",
+"source": "https://onlinelibrary.wiley.com/doi/pdfdirect/10.1111/ijac.14184"
+},
+{
+"left": "0.97 BaCO3 + 0.01 Bi2O3 + 0.9 TiO2 + 0.05 ZrO2 + 0.02 Nb2O5",
+"right": "1 Ba0.97Bi0.02Ti0.9Zr0.05Nb0.04O3 + 0.97 CO2",
+"source": "https://pubs.rsc.org/en/content/articlepdf/2019/ra/c8ra08910h"
+},
+{
+"left": "0.65 Li2CO3 + 0.15 Al2O3 + 1.7 TiO2 + 3 NH4H2PO4",
+"right": "1 Li1.3Al0.3Ti1.7(PO4)3 + 0.65 CO2 + 4.5 H2O + 3 NH3",
+"source": "https://www.mdpi.com/1996-1944/14/13/3502/pdf?version=1624502596"
+},
+{
+"left": "1 BaCO3 + 0.25 Fe2O3 + 0.25 Nb2O5",
+"right": "1 BaFe0.5Nb0.5O3 + 1 CO2",
+"source": "https://link.springer.com/content/pdf/10.1140/epjb/e2015-60461-2.pdf"
+},
+{
+"left": "1 BaCO3 + 3 TiO2 + 1 Nd2O3",
+"right": "1 BaNd2Ti3O10 + 1 CO2",
+"source": "https://www.mdpi.com/2079-6412/10/9/901/pdf"
+},
+{
+"left": "0.5 Nb2O5 + 0.25 K2CO3 + 0.25 Na2CO3",
+"right": "1 K0.5Na0.5NbO3 + 0.5 CO2",
+"source": "https://www.mdpi.com/1996-1944/12/24/4171/pdf?version=1576141351"
+},
+{
+"left": "1 Na2CO3 + 2 PbO + 1 Pr2O3 + 4 TiO2 + 2 V2O5 + 2 WO3",
+"right": "1 Na2Pb2Pr2W2Ti4V4O30 + 1 CO2",
+"source": "https://link.springer.com/content/pdf/10.1007/s40145-013-0048-y.pdf"
+},
+{
+"left": "1 LiCl + 2.5 Li2S + 0.5 P2S5",
+"right": "1 Li6PS5Cl",
+"source": "https://onlinelibrary.wiley.com/doi/pdfdirect/10.1002/aenm.202302309"
+},
+{
+"left": "6.6 LiHO + 1.5 La2O3 + 1.6 ZrO2 + 0.2 Nb2O5",
+"right": "1 Li6.6La3Zr1.6Nb0.4O12 + 3.3 H2O",
+"source": "https://www.mdpi.com/1996-1944/13/3/560/pdf"
+},
+{
+"left": "1 K2CO3 + 1 ZrO2 + 2 B(HO)3",
+"right": "1 K2Zr(BO3)2 + 1 CO2 + 3 H2O",
+"source": "https://pubs.rsc.org/en/content/articlepdf/2017/ra/c6ra26120e"
+},
+{
+"left": "0.909 ZrO2 + 0.09 Sc2O3 + 0.001 Eu2O3",
+"right": "1 (ZrO2)0.909(Sc2O3)0.09(Eu2O3)0.001",
+"source": "https://www.mdpi.com/2077-0375/13/8/717/pdf?version=1690878964"
+},
+{
+"left": "6.4 LiHO + 0.3 Ta2O5 + 1.4 ZrO2 + 1.5 La2O3",
+"right": "1 Li6.4La3Zr1.4Ta0.6O12 + 3.2 H2O",
+"source": "https://link.springer.com/content/pdf/10.1007/s40843-022-2371-9.pdf"
+},
+{
+"left": "0.2 La2O3 + 0.2 Nd2O3 + 0.2 Sm2O3 + 0.2 Gd2O3 + 0.2 Yb2O3 + 2 ZrO2",
+"right": "1 (La0.2Nd0.2Sm0.2Gd0.2Yb0.2)2Zr2O7",
+"source": "https://link.springer.com/content/pdf/10.1007/s40145-022-0589-z.pdf"
+},
+{
+"left": "2 SiO2 + 2 ZrO2 + 1 Na3PO4",
+"right": "1 Na3Zr2Si2PO12",
+"source": "https://link.springer.com/content/pdf/10.1007/s10853-019-04162-8.pdf"
+},
+{
+"left": "0.9 CeO2 + 0.05 Gd2O3",
+"right": "1 Ce0.90Gd0.10O1.95",
+"source": "https://link.springer.com/content/pdf/10.1007/s11581-007-0152-5.pdf"
+},
+{
+"left": "0.85 BaCO3 + 0.15 CaCO3 + 0.9 TiO2 + 0.1 ZrO2",
+"right": "1 (Ba0.85Ca0.15)(Zr0.1Ti0.9)O3 + 1 CO2",
+"source": "https://link.springer.com/content/pdf/10.1007/s40145-018-0304-2.pdf"
+},
+{
+"left": "0.5 Y2O3 + 0.5 In2O3 + 2 GeO2",
+"right": "1 YInGe2O7",
+"source": "https://www.mdpi.com/1996-1944/10/7/779/pdf?version=1499845886"
+},
+{
+"left": "3 BaCO3 + 3 NH4H2PO4 + 1 CeO2 + 2 O2",
+"right": "1 Ba3Ce(PO4)3 + 3 CO2 + 9 H2O + 1.5 N2",
+"source": "https://pubs.rsc.org/en/content/articlepdf/2017/ra/c7ra01766a"
+},
+{
+"left": "0.8 CaTiO3 + 1 ZrO2 + 0.2 CeO2 + 0.8 TiO2 + 0.2 Cr2O3",
+"right": "1 Ca0.80Ce0.20ZrTi1.60Cr0.40O7",
+"source": "https://link.springer.com/content/pdf/10.1557/s43580-021-00055-8.pdf"
+},
+{
+"left": "4.5 PbO + 1.5 V2O5 + 0.5 PbI2",
+"right": "1 Pb5(VO4)3I",
+"source": "https://www.mdpi.com/2571-6131/6/3/111/pdf?version=1692927927"
+},
+{
+"left": "1 Lu2O3 + 1 SiO2",
+"right": "1 Lu2SiO5",
+"source": "https://www.mdpi.com/1996-1944/16/12/4488/pdf?version=1687314108"
+},
+{
+"left": "2 LiHO + 1 NaP(HO2)2",
+"right": "1 NaLi2PO4 + 2 H2O",
+"source": "https://pubs.rsc.org/en/content/articlepdf/2023/ra/d3ra02498a"
+},
+{
+"left": "0.985 ZnO + 0.005 Co3O4",
+"right": "1 Zn0.985Co0.015O + 0.0025 O2",
+"source": "https://link.springer.com/content/pdf/10.1007%2Fs42114-018-0052-3.pdf"
+},
+{
+"left": "1 Fe2O3 + 1 Ca(HO)2",
+"right": "1 CaFe2O4 + 1 H2O",
+"source": "https://www.mdpi.com/2075-163X/9/2/101/pdf?version=1550833388"
+},
+{
+"left": "0.89 PbO + 0.055 La2O3 + 0.29175 TiO2 + 0.68075 ZrO2",
+"right": "1 Pb0.89La0.11(Zr0.7Ti0.3)0.9725O3",
+"source": "https://www.nature.com/articles/srep45335.pdf"
+},
+{
+"left": "1 TiO2 + 1 Bi2O3",
+"right": "1 Bi2TiO5",
+"source": "https://www.mdpi.com/1996-1944/16/18/6262/pdf?version=1695029127"
+},
+{
+"left": "1.5 Li2S + 0.5 P2S5 + 1 LiI",
+"right": "1 Li4PS4I",
+"source": "https://www.nature.com/articles/s41598-021-93539-4.pdf"
+},
+{
+"left": "0.783 CaTiO3 + 0.883 ZrO2 + 0.817 TiO2 + 0.3 CeO2 + 0.017 Gd2O3 + 0.2 Al2O3",
+"right": "1 (Ca0.783Gd0.017Ce0.2)(Zr0.883Gd0.017Ce0.1)(Ti1.6Al0.4)O7",
+"source": "https://www.mdpi.com/2571-6131/6/1/43/pdf?version=1678525901"
+},
+{
+"left": "1 CoO + 2 TiO2",
+"right": "1 CoTi2O5",
+"source": "https://rss.onlinelibrary.wiley.com/doi/am-pdf/10.1111/jace.16379"
+},
+{
+"left": "3.2 Li2CO3 + 1.5 La2O3 + 2 ZrO2 + 0.1 Al2O3",
+"right": "1 Li6.4Al0.2La3Zr2O12 + 3.2 CO2",
+"source": "https://pubs.rsc.org/en/content/articlepdf/2018/ra/c8ra01329b"
+},
+{
+"left": "0.5 Bi2O3 + 1 SnO2 + 0.5 Sb2O5",
+"right": "1 BiSnSbO6",
+"source": "https://www.mdpi.com/1996-1944/11/4/491/pdf?version=1525345194"
+},
+{
+"left": "1 CaCO3 + 0.49 Mn2O3 + 0.02 MoO3 + 0.235 O2",
+"right": "1 CaMn0.98Mo0.02O3 + 1 CO2",
+"source": "https://onlinelibrary.wiley.com/doi/pdfdirect/10.1111/j.1744-7402.2007.02173.x"
+},
+{
+"left": "0.25 K2CO3 + 2.25 Bi2O3 + 4 TiO2",
+"right": "1 K0.5Bi4.5Ti4O15 + 0.25 CO2",
+"source": "https://onlinelibrary.wiley.com/doi/pdfdirect/10.1111/j.1551-2916.2007.02211.x"
+},
+{
+"left": "4 BaO + 12.42 Li2CO3 + 3.5 Al2O3 + 1.08 Li3N",
+"right": "1 Ba4Al7Li28.08O26.92N1.08 + 12.42 CO2",
+"source": "https://pubs.acs.org/doi/pdf/10.1021/acs.inorgchem.2c03211"
+},
+{
+"left": "2.5 Na2CO3 + 0.5 Gd2O3 + 4 SiO2",
+"right": "1 Na5GdSi4O12 + 2.5 CO2",
+"source": "https://pubs.acs.org/doi/pdf/10.1021/acsami.3c16153"
+},
+{
+"left": "0.335 Na2CO3 + 0.67 MnO2 + 0.33 NiO",
+"right": "1 Na0.67Mn0.67Ni0.33O2 + 0.335 CO2 + 0.0025 O2",
+"source": "https://pubs.acs.org/doi/pdf/10.1021/acsami.3c15348"
+},
+{
+"left": "2 PbO + 1 PbF2 + 1 Fe2O3",
+"right": "1 Pb3Fe2O5F2",
+"source": "https://pubs.acs.org/doi/pdf/10.1021/jacs.4c05740?ref=article_openPDF"
+},
+{
+"left": "1 Co3O4 + 1.5 Cr2O3 + 1.5 Fe2O3 + 3 NiO + 3 MnO",
+"right": "1 (CoCrFeNiMn)3O4 + 7.5 O2",
+"source": "https://www.mdpi.com/2073-4352/14/4/295/pdf?version=1711098612"
+},
+{
+"left": "0.025 SnO2 + 0.4875 Nb2O5 + 1 TiO2",
+"right": "1 Sn0.025Nb0.975TiO2 + 1.24375 O2",
+"source": "https://pubs.rsc.org/en/content/articlepdf/2024/ra/d3ra08336e"
+},
+{
+"left": "0.565 K2CO3 + 0.435 CaF2 + 3.345 CaCO3 + 5.09 PbO + 6 (NH4)2HPO4",
+"right": "1 Pb5.09Ca3.78K1.13(PO4)6F0.87 + 3.91 CO2 + 9 H2O + 12 NH3",
+"source": "https://pubs.rsc.org/en/content/articlepdf/2024/ra/d4ra01014k"
+},
+{
+"left": "1 CaCO3 + 0.5 Y2O3 + 0.5 Al2O3",
+"right": "1 CaYAlO4 + 1 CO2",
+"source": "https://www.mdpi.com/2304-6740/12/6/150/pdf?version=1717044867"
+},
+{
+"left": "1.5 Na2CO3 + 2 SiO2 + 2 ZrO2 + 1 NH4H2PO4",
+"right": "1 Na3Zr2Si2PO12 + 1.5 CO2 + 1.5 H2O + 1 NH3",
+"source": "https://www.mdpi.com/1996-1944/17/4/823/pdf?version=1707401900"
+},
+{
+"left": "0.5 K2CO3 + 1 CaCO3 + 1 Fe2O3",
+"right": "1 KCaFe2O4 + 1.5 CO2 + 0.25 O2",
+"source": "https://pubs.rsc.org/en/content/articlepdf/2024/ra/d4ra00260a"
+}
+]

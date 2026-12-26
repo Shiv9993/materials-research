@@ -1,0 +1,284 @@
+[
+{
+"left": "1 NiB + 1.5 Ti",
+"right": "1 TiNi + 0.5 TiB2",
+"go": "yes",
+"source": "https://www.mdpi.com/2075-4701/9/2/141/pdf?version=1548833315"
+},
+{
+"left": "3 Ti + 1 B4C + 4 Ni + 4 Al",
+"right": "4 AlNi + 2 TiB2 + 1 TiC",
+"go": "yes",
+"source": "https://www.mdpi.com/2075-4701/10/7/873/pdf?version=1593588583"
+},
+{
+"left": "3 Ti + 1 B4C + 12 Ni + 4 Al",
+"right": "4 AlNi3 + 2 TiB2 + 1 TiC",
+"go": "yes",
+"source": "https://www.mdpi.com/2075-4701/10/7/873/pdf?version=1593588583"
+},
+{
+"left": "1 MoO3 + 2 Al + 1 MgO + 4 Mo + 3 Si",
+"right": "1 Si3Mo5 + 1 MgAl2O4",
+"go": "yes",
+"source": "https://www.mdpi.com/1420-3049/25/1/83/pdf?version=1577461693"
+},
+{
+"left": "1 MoO3 + 2 Al + 1 MgO + 2 Mo + 1 Si",
+"right": "1 SiMo3 + 1 MgAl2O4",
+"go": "yes",
+"source": "https://www.mdpi.com/1420-3049/25/1/83/pdf?version=1577461693"
+},
+{
+"left": "6 Fe2O3 + 4 Cr2O3 + 20 Al",
+"right": "12 Fe + 8 Cr + 10 Al2O3",
+"go": "yes",
+"source": "https://link.springer.com/content/pdf/10.1007/s12613-014-0985-7.pdf"
+},
+{
+"left": "1 VFe + 0.5 N2",
+"right": "1 VN + 1 Fe",
+"go": "yes",
+"source": "https://www.mdpi.com/1996-1944/11/11/2117/pdf?version=1541590648"
+},
+{
+"left": "1.5 Zr + 0.5 B4C",
+"right": "1 ZrB2 + 0.5 ZrC",
+"go": "yes",
+"source": "https://www.mdpi.com/1996-1944/16/1/354/pdf?version=1672382830"
+},
+{
+"left": "3 Zr + 6 B + 1 Mo + 2 Si",
+"right": "3 ZrB2 + 1 Si2Mo",
+"go": "yes",
+"source": "https://link.springer.com/content/pdf/10.1007/s40145-021-0485-y.pdf"
+},
+{
+"left": "1 Cr + 1 S",
+"right": "1 CrS",
+"go": "yes",
+"source": "https://link.springer.com/content/pdf/10.1007%2Fs40870-015-0031-5.pdf"
+},
+{
+"left": "47.15 Fe2O3 + 94.3 Al + 5.7 B",
+"right": "82.9 Fe + 5.7 Fe2B + 47.15 Al2O3",
+"go": "yes",
+"source": "https://link.springer.com/content/pdf/10.1007/s11671-008-9195-4.pdf"
+},
+{
+"left": "1 CrN + 1 TiNi",
+"right": "1 TiN + 1 Cr + 1 Ni",
+"go": "yes",
+"source": "https://www.mdpi.com/2075-4701/13/5/846/pdf?version=1682479020"
+},
+{
+"left": "1 FeCl3 + 1.5 MgB2",
+"right": "1 FeB + 1.5 MgCl2 + 2 B",
+"go": "yes",
+"source": "https://pubs.acs.org/doi/pdf/10.1021/acsmaterialsau.1c00079"
+},
+{
+"left": "1 CoCl2 + 1 MgB2",
+"right": "1 CoB + 1 MgCl2 + 1 B",
+"go": "yes",
+"source": "https://pubs.acs.org/doi/pdf/10.1021/acsmaterialsau.1c00079"
+},
+{
+"left": "1 NiCl2 + 1 MgB2",
+"right": "1 NiB + 1 MgCl2 + 1 B",
+"go": "yes",
+"source": "https://pubs.acs.org/doi/pdf/10.1021/acsmaterialsau.1c00079"
+},
+{
+"left": "1 FeCl3 + 1.5 Mg + 1 B",
+"right": "1 FeB + 1.5 MgCl2",
+"go": "yes",
+"source": "https://pubs.acs.org/doi/pdf/10.1021/acsmaterialsau.1c00079"
+},
+{
+"left": "1 CoCl2 + 1 Mg + 1 B",
+"right": "1 CoB + 1 MgCl2",
+"go": "yes",
+"source": "https://pubs.acs.org/doi/pdf/10.1021/acsmaterialsau.1c00079"
+},
+{
+"left": "1 NiCl2 + 1 Mg + 1 B",
+"right": "1 NiB + 1 MgCl2",
+"go": "yes",
+"source": "https://pubs.acs.org/doi/pdf/10.1021/acsmaterialsau.1c00079"
+},
+{
+"left": "0.5 Fe2O3 + 0.5 B2O3 + 4.5 Al + 1.5 Fe + 0.5 Ti",
+"right": "2.5 AlFe + 0.5 TiB2 + 1 Al2O3",
+"go": "yes",
+"source": "https://www.mdpi.com/2073-4352/9/3/127/pdf?version=1551510608"
+},
+{
+"left": "0.4 Fe2O3 + 0.6 B2O3 + 4 Al + 1.2 Fe + 0.6 Ti",
+"right": "2 AlFe + 0.6 TiB2 + 1 Al2O3",
+"go": "yes",
+"source": "https://www.mdpi.com/2073-4352/9/3/127/pdf?version=1551510608"
+},
+{
+"left": "0.5 Fe2O3 + 1 Al",
+"right": "1 Fe + 0.5 Al2O3",
+"go": "yes",
+"source": "https://www.nature.com/articles/srep03724.pdf"
+},
+{
+"left": "1.375 Zr + 0.25 Si3N4",
+"right": "1 ZrN + 0.375 ZrSi2",
+"go": "yes",
+"source": "https://www.mdpi.com/1996-1944/15/5/1698/pdf?version=1646046652"
+},
+{
+"left": "3 Cu + 1 Sb + 3 Se",
+"right": "1 Cu3SbSe3",
+"go": "yes",
+"source": "https://www.mdpi.com/1996-1073/9/10/816/pdf?version=1477388647"
+},
+{
+"left": "0.272727 Nb2O5 + 0.545455 B2O3 + 2 Al + 0.454545 Nb + 0.909091 B + 1 MgO",
+"right": "1 NbB2 + 1 MgAl2O4",
+"go": "yes",
+"source": "https://www.mdpi.com/2073-4352/10/3/210/pdf?version=1584530165"
+},
+{
+"left": "0.6 Nb2O5 + 2 Al + 0.6 Nb + 3.6 B + 1 MgO",
+"right": "1.8 NbB2 + 1 MgAl2O4",
+"go": "yes",
+"source": "https://www.mdpi.com/2073-4352/10/3/210/pdf?version=1584530165"
+},
+{
+"left": "0.6 Fe2O3 + 0.6 SiO2 + 2 Al + 0.8 Fe + 1.4 Si",
+"right": "2 FeSi + 1 Al2O3",
+"go": "yes",
+"source": "https://www.mdpi.com/2075-4701/11/2/258/pdf?version=1612523333"
+},
+{
+"left": "1 Fe2O3 + 2 Al + 1 Fe + 3 Si",
+"right": "3 FeSi + 1 Al2O3",
+"go": "yes",
+"source": "https://www.mdpi.com/2075-4701/11/2/258/pdf?version=1612523333"
+},
+{
+"left": "2 Mg + 1 CaCO3",
+"right": "1 C + 2 MgO + 1 CaO",
+"go": "yes",
+"source": "https://www.nature.com/articles/s41598-017-06224-w.pdf"
+},
+{
+"left": "1 ZrF4 + 2 Ca",
+"right": "1 Zr + 2 CaF2",
+"go": "yes",
+"source": "https://www.mdpi.com/2674-063X/2/3/12/pdf?version=1690947528"
+},
+{
+"left": "1 MoO3 + 2 Al + 2 Mo + 6 Si",
+"right": "3 Si2Mo + 1 Al2O3",
+"go": "yes",
+"source": "https://www.mdpi.com/2075-4701/6/10/235/pdf?version=1475224002"
+},
+{
+"left": "0.6 MoO3 + 0.6 SiO2 + 2 Al + 1.2 Mo + 3 Si",
+"right": "1.8 Si2Mo + 1 Al2O3",
+"go": "yes",
+"source": "https://www.mdpi.com/2075-4701/6/10/235/pdf?version=1475224002"
+},
+{
+"left": "2.5 Ti + 1 Si + 1.5 C + 0.5 TiC",
+"right": "1 Ti3SiC2",
+"go": "yes",
+"source": "https://www.mdpi.com/1996-1944/16/18/6142/pdf?version=1694406880"
+},
+{
+"left": "1 WO3 + 3 Mg",
+"right": "1 W + 3 MgO",
+"go": "yes",
+"source": "https://www.mdpi.com/2075-4701/11/2/252/pdf?version=1612403291"
+},
+{
+"left": "0.1066 WO3 + 0.00385 Cr2O3 + 0.33135 Mg",
+"right": "0.1066 W + 0.0077 Cr + 0.33135 MgO",
+"go": "yes",
+"source": "https://www.mdpi.com/2075-4701/11/2/252/pdf?version=1612403291"
+},
+{
+"left": "1.55 TiO2 + 1.4 Al + 1 Mg + 0.3 Al2O3 + 1.45 Ti + 6 B",
+"right": "3 TiB2 + 1 MgAl2O4",
+"go": "yes",
+"source": "https://www.mdpi.com/1996-1944/16/4/1615/pdf?version=1676449727"
+},
+{
+"left": "1.85 TiO2 + 2 Al + 0.7 Mg + 0.3 MgO + 1.15 Ti + 6 B",
+"right": "3 TiB2 + 1 MgAl2O4",
+"go": "yes",
+"source": "https://www.mdpi.com/1996-1944/16/4/1615/pdf?version=1676449727"
+},
+{
+"left": "1.033 B2O3 + 1.4 Al + 1 Mg + 0.3 Al2O3 + 3 Ti + 3.934 B",
+"right": "3 TiB2 + 1 MgAl2O4",
+"go": "yes",
+"source": "https://www.mdpi.com/1996-1944/16/4/1615/pdf?version=1676449727"
+},
+{
+"left": "1.233 B2O3 + 2 Al + 0.7 Mg + 0.3 MgO + 3 Ti + 3.534 B",
+"right": "3 TiB2 + 1 MgAl2O4",
+"go": "yes",
+"source": "https://www.mdpi.com/1996-1944/16/4/1615/pdf?version=1676449727"
+},
+{
+"left": "1 TiO2 + 1 B2O3 + 3.33333 Al + 1.66667 MgO",
+"right": "1 TiB2 + 1.66667 MgAl2O4",
+"go": "yes",
+"source": "10.2109/jcersj2.117.719"
+},
+{
+"left": "2 Cu + 1 Te",
+"right": "1 Cu2Te",
+"go": "yes",
+"source": "https://www.mdpi.com/1996-1944/15/6/2096/pdf?version=1647018905"
+},
+{
+"left": "1.6 Cu + 1 Te + 0.133333 Bi2O3 + 0.133333 Bi",
+"right": "0.6 Cu2Te + 0.4 CuBiTeO",
+"go": "yes",
+"source": "https://www.mdpi.com/1996-1944/15/6/2096/pdf?version=1647018905"
+},
+{
+"left": "3 Ti + 4 B + 1 Al",
+"right": "1 TiAl + 2 TiB2",
+"go": "yes",
+"source": "https://www.mdpi.com/2227-9717/12/6/1237/pdf?version=1718546883"
+},
+{
+"left": "3 Ti + 4 B + 0.333333 Al",
+"right": "0.333333 Ti3Al + 2 TiB2",
+"go": "yes",
+"source": "https://www.mdpi.com/2227-9717/12/6/1237/pdf?version=1718546883"
+},
+{
+"left": "3 Ti + 4 B + 3 Al",
+"right": "1 TiAl3 + 2 TiB2",
+"go": "yes",
+"source": "https://www.mdpi.com/2227-9717/12/6/1237/pdf?version=1718546883"
+},
+{
+"left": "2 Mg + 1 V2O5",
+"right": "1 MgV2O4 + 1 MgO",
+"go": "yes",
+"source": "10.1021/acs.inorgchem.5c03095"
+},
+{
+"left": "1 Sn + 1 Se",
+"right": "1 SnSe",
+"go": "yes",
+"source": "10.12693/aphyspola.126.1032"
+},
+{
+"left": "1 SiO2 + 2 Mg",
+"right": "1 Si + 2 MgO",
+"go": "yes",
+"source": "https://www.mdpi.com/2674-0516/1/1/3/pdf?version=1645518035"
+}
+]

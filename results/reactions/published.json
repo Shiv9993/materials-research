@@ -1,0 +1,369 @@
+{
+ "development": {
+  "all": {
+   "right": 2254,
+   "of": 2258,
+   "%": 99.82,
+   "95 % range": [
+    99.5,
+    99.9
+   ]
+  },
+  "sure ones": {
+   "right": 1845,
+   "of": 1845,
+   "%": 100.0,
+   "95 % range": [
+    99.8,
+    100.0
+   ]
+  },
+  "fast": {
+   "right": 131,
+   "of": 134,
+   "%": 97.76,
+   "95 % range": [
+    93.6,
+    99.2
+   ]
+  },
+  "furnace": {
+   "right": 2123,
+   "of": 2124,
+   "%": 99.95,
+   "95 % range": [
+    99.7,
+    100.0
+   ]
+  },
+  "wrong": [
+   "Ti + Ni -> TiNi",
+   "Cr + N2 -> Cr2N",
+   "Al + B -> AlB2",
+   "3 HCl + 0.5 Pr2O3 -> 1 PrCl3 + 1.5 H2O"
+  ],
+  "papers: does not burn": [
+   {
+    "reaction": "Sb + Te -> Sb2Te3",
+    "finder": "F",
+    "sure": false
+   },
+   {
+    "reaction": "Mn + Si -> Mn4Si7",
+    "finder": "F",
+    "sure": false
+   },
+   {
+    "reaction": "Mo + Si -> Mo5Si3",
+    "finder": "P",
+    "sure": true
+   },
+   {
+    "reaction": "W + C -> WC",
+    "finder": "F",
+    "sure": false
+   }
+  ]
+ },
+ "sealed 1": {
+  "all": {
+   "right": 117,
+   "of": 120,
+   "%": 97.5,
+   "95 % range": [
+    92.9,
+    99.1
+   ]
+  },
+  "sure ones": {
+   "right": 98,
+   "of": 98,
+   "%": 100.0,
+   "95 % range": [
+    96.2,
+    100.0
+   ]
+  },
+  "fast": {
+   "right": 51,
+   "of": 54,
+   "%": 94.44,
+   "95 % range": [
+    84.9,
+    98.1
+   ]
+  },
+  "furnace": {
+   "right": 66,
+   "of": 66,
+   "%": 100.0,
+   "95 % range": [
+    94.5,
+    100.0
+   ]
+  },
+  "wrong": [
+   "Fe + Ti -> TiFe",
+   "Fe + Mn + Si -> Fe2MnSi",
+   "TiC + Si -> TiSi2 + SiC"
+  ],
+  "papers: does not burn": [
+   {
+    "reaction": "Si + B -> SiB6",
+    "finder": "F",
+    "sure": true
+   }
+  ]
+ },
+ "sealed 2": {
+  "all": {
+   "right": 135,
+   "of": 135,
+   "%": 100.0,
+   "95 % range": [
+    97.2,
+    100.0
+   ]
+  },
+  "sure ones": {
+   "right": 119,
+   "of": 119,
+   "%": 100.0,
+   "95 % range": [
+    96.9,
+    100.0
+   ]
+  },
+  "fast": {
+   "right": 47,
+   "of": 47,
+   "%": 100.0,
+   "95 % range": [
+    92.4,
+    100.0
+   ]
+  },
+  "furnace": {
+   "right": 88,
+   "of": 88,
+   "%": 100.0,
+   "95 % range": [
+    95.8,
+    100.0
+   ]
+  },
+  "wrong": [],
+  "papers: does not burn": []
+ },
+ "everything together": {
+  "all": {
+   "right": 2506,
+   "of": 2513,
+   "%": 99.72,
+   "95 % range": [
+    99.4,
+    99.9
+   ]
+  },
+  "sure ones": {
+   "right": 2062,
+   "of": 2062,
+   "%": 100.0,
+   "95 % range": [
+    99.8,
+    100.0
+   ]
+  }
+ },
+ "by itself, or only after preheating": {
+  "right": 45,
+  "of": 52,
+  "%": 86.54,
+  "95 % range": [
+   74.7,
+   93.3
+  ],
+  "wrong": [
+   [
+    "Mn2AlB2",
+    "preheat",
+    "S"
+   ],
+   [
+    "Cr2AlB2",
+    "preheat",
+    "S"
+   ],
+   [
+    "TiSi2",
+    "yes",
+    "P"
+   ],
+   [
+    "TiAl",
+    "preheat",
+    "S"
+   ],
+   [
+    "CuFeS2",
+    "preheat",
+    "S"
+   ],
+   [
+    "Hf2SB",
+    "preheat",
+    "S"
+   ],
+   [
+    "Hf2TeB",
+    "preheat",
+    "S"
+   ]
+  ]
+ },
+ "own temperature against published values": {
+  "values": 25,
+  "typical error %": 4.8,
+  "mean error %": 0.1
+ },
+ "front speed (its scale was fitted on these)": {
+  "values": 20,
+  "typical factor": 1.44,
+  "factor that holds 80 %": 2.54
+ },
+ "published product against the most stable mixture": {
+  "reactions": 235,
+  "same": {
+   "right": 216,
+   "of": 235,
+   "%": 91.91,
+   "95 % range": [
+    87.7,
+    94.8
+   ]
+  },
+  "within 5 kJ/mol of atoms": {
+   "right": 230,
+   "of": 235,
+   "%": 97.87,
+   "95 % range": [
+    95.1,
+    99.1
+   ]
+  }
+ },
+ "mixtures with a fuel that papers could not burn without help": {
+  "called 'by itself' all the same": [
+   "2 Nb + Al -> Nb2Al",
+   "Mg + 2 B -> MgB2"
+  ],
+  "of": 15,
+  "list": [
+   {
+    "reaction": "3 MnCl2 + Mg3N2 -> Mn3N2 + 3 MgCl2",
+    "finder": "F",
+    "sure": false,
+    "own temperature (K)": 797,
+    "paper": "10.1021/acs.chemmater.9b01565"
+   },
+   {
+    "reaction": "Al + 2 B -> AlB2",
+    "finder": "F",
+    "sure": false,
+    "own temperature (K)": 559,
+    "paper": "openalex W2361298275"
+   },
+   {
+    "reaction": "Si + 3 B -> SiB3",
+    "finder": "F",
+    "sure": false,
+    "own temperature (K)": 551,
+    "paper": "10.1515/ijmr-2020-1111002"
+   },
+   {
+    "reaction": "Si + 6 B -> SiB6",
+    "finder": "F",
+    "sure": true,
+    "own temperature (K)": 300,
+    "paper": "10.1515/ijmr-2020-1111002"
+   },
+   {
+    "reaction": "Mg + C + 3 Ni -> MgCNi3",
+    "finder": "P",
+    "sure": false,
+    "own temperature (K)": 761,
+    "paper": "openalex W2378276801"
+   },
+   {
+    "reaction": "Si + C -> SiC",
+    "finder": "P",
+    "sure": true,
+    "own temperature (K)": 1758,
+    "paper": "10.1111/jace.71437"
+   },
+   {
+    "reaction": "4 B + C -> B4C",
+    "finder": "F",
+    "sure": false,
+    "own temperature (K)": 886,
+    "paper": "10.3390/ma6051903"
+   },
+   {
+    "reaction": "3 Nb + Al -> Nb3Al",
+    "finder": "P",
+    "sure": true,
+    "own temperature (K)": 824,
+    "paper": "J. Alloys Compd. 2006, core.ac.uk/download/226238748.pdf"
+   },
+   {
+    "reaction": "2 Nb + Al -> Nb2Al",
+    "finder": "S",
+    "sure": true,
+    "own temperature (K)": 1323,
+    "paper": "J. Alloys Compd. 2006, core.ac.uk/download/226238748.pdf"
+   },
+   {
+    "reaction": "5 Mo + 3 Si -> Mo5Si3",
+    "finder": "P",
+    "sure": true,
+    "own temperature (K)": 1707,
+    "paper": "10.3103/s1061386208010056"
+   },
+   {
+    "reaction": "W + C -> WC",
+    "finder": "F",
+    "sure": false,
+    "own temperature (K)": 1080,
+    "paper": "openalex W2384809210"
+   },
+   {
+    "reaction": "2 Sb + 3 Te -> Sb2Te3",
+    "finder": "F",
+    "sure": false,
+    "own temperature (K)": 730,
+    "paper": "10.1038/ncomms5908"
+   },
+   {
+    "reaction": "4 Mn + 7 Si -> Mn4Si7",
+    "finder": "F",
+    "sure": false,
+    "own temperature (K)": 1413,
+    "paper": "10.1038/ncomms5908"
+   },
+   {
+    "reaction": "Ti + 2 Si -> TiSi2",
+    "finder": "P",
+    "sure": true,
+    "own temperature (K)": 1778,
+    "paper": "10.3390/nano11092279"
+   },
+   {
+    "reaction": "Mg + 2 B -> MgB2",
+    "finder": "S",
+    "sure": true,
+    "own temperature (K)": 1499,
+    "paper": "10.2172/3011758"
+   }
+  ]
+ }
+}

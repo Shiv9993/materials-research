@@ -215,8 +215,8 @@ def react(a):
         for key, title in (("may give instead", "Competing products"), ("new composition, treated as a mixture of", "New composition, treated as a mixture of")):
             if key in d:
                 print(f"   {title}: {', '.join(d[key])}")
-        if d["papers on fast synthesis"]:
-            print("   Papers on fast synthesis of the product: " + ", ".join(q.replace("openalex ", "https://openalex.org/") if "openalex" in q else f"https://doi.org/{q}" for q in d["papers on fast synthesis"]))
+        for q in d["papers on fast synthesis"]:
+            print(f"   Fast synthesis of the product: {q['title'][:90]}, {q['link']}")
         for note in d["care"]:
             print(f"   ! {note}")
 

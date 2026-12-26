@@ -68,6 +68,7 @@ class Table:
             self.gas_cp[self.gas] = z["gas_cp"]
             self.records = json.loads(z["records"].tobytes()) if "records" in z else {}
         self.column = {e: i for i, e in enumerate(self.elements)}
+        self.known = len(self.names)                                 # rows from here on are compositions that somebody asked for
         self._index()
 
     def _index(self):
@@ -78,7 +79,7 @@ class Table:
         self._order = np.argsort(code, kind="stable")
         self._code = code[self._order]
         has = self.comp > 0
-        self._absent = [np.flatnonzero(has[:, j]) for j in range(len(self.elements))]
+        self._absent = [np.flatnonzero(has[:self.known, j]) for j in range(len(self.elements))]
         self.pure = np.array([np.flatnonzero(self.simple & has[:, j])[0] for j in range(len(self.elements))])   # row of each element
 
     def __len__(self):
@@ -100,7 +101,7 @@ class Table:
         rows = self._order[a:b]
         d = np.abs(self.fraction[rows] - v).max(1, initial=0)
         if not len(rows) or d.min() > 2e-4:
-            raise ValueError(f"{formula} is not among the {len(self):,} known materials")
+            raise ValueError(f"{formula} is not among the {self.known:,} known materials")
         return int(rows[np.argmin(d)])
 
     def heat(self, rows, t):
@@ -151,7 +152,7 @@ class Table:
         mix = self.stable(v)
         rows, n = np.array(list(mix)), np.array(list(mix.values()))
         if self.gas[rows].any() or self.simple[rows].all():
-            raise ValueError(f"{formula} is not among the {len(self):,} known materials, and its known relatives do not add up to it")
+            raise ValueError(f"{formula} is not among the {self.known:,} known materials, and its known relatives do not add up to it")
         w = n * self.atoms[rows] / v.sum()
         self.names.append(formula)
         self.comp, self.atoms = np.vstack([self.comp, v]), np.append(self.atoms, v.sum())
@@ -165,8 +166,8 @@ class Table:
         return len(self) - 1, rows.tolist()
 
     def within(self, elements):
-        """Rows of all materials made of nothing but these elements (columns)."""
-        ok = np.ones(len(self), bool)
+        """Rows of all known materials made of nothing but these elements (columns)."""
+        ok = np.ones(self.known, bool)
         for j in set(range(len(self.elements))) - set(elements):
             ok[self._absent[j]] = False
         return np.flatnonzero(ok)
@@ -175,11 +176,12 @@ class Table:
         """What a mixture of these atoms turns into at the temperature t if it has the time: {row: amount}.
 
         atoms: amounts per element (one value per column); leave: pressure in bar at which gases leave.
-        Materials whose energy was never measured start with a handicap of one standard error, except those in `trust`.
+        Materials whose energy was never measured start with a handicap of one standard error, except those in `trust`. New
+        compositions (see add) take part only if they are in `trust`, so that nobody is offered what was only asked for before.
         The mixture of lowest free energy is found with the simplex method, starting from the pure elements.
         """
         use = np.flatnonzero(atoms > 1e-9)
-        rows = self.within(use)
+        rows = np.r_[self.within(use), sorted(int(i) for i in trust if i >= self.known)].astype(int)
         a = self.comp[np.ix_(rows, use)].T
         g = self.gibbs(rows, t) + self.gas[rows] * R * t * np.log(leave) + self.error[rows] * ~(self.measured[rows] | np.isin(rows, trust))
         b = atoms[use] / atoms.sum() * (1 + 1e-7 * np.sqrt(np.arange(2, len(use) + 2)))      # a hair off, so that no step has size zero

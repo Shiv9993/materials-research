@@ -23,7 +23,7 @@ from .thermo import R, T, T0, Reaction, Table
 HOT = 1800.                                                         # K, a mixture this hot burns through even if nothing melts (Merzhanov)
 MELTS = 1.1                                                         # so does one that melts its first element or halide with this margin (Su)
 PREHEAT = 1000.                                                     # K, highest preheating considered
-VIOLENT = 2800.                                                     # K, metal powders that get this hot with an oxide or oxygen are not suggested
+VIOLENT = 2800.                                                     # K, a fuel that gets this hot with oxygen, a halogen (free or in a compound), sulfur, selenium or phosphorus is not suggested
 RISE = 300.                                                         # K, a preheated mixture has to get this much hotter by itself
 GAS_IN = 100.                                                       # bar, highest pressure of a gas that takes part
 CLOSE = 5.                                                          # kJ per mol of atoms, energies cannot tell such small differences
@@ -32,7 +32,7 @@ CHARGE = {e: int(n) for n, v in {
     4: "C Si Ge Sn Pb Ti Zr Hf Ce Pr Tb Fe Co Ni Rh Pd Pt", 5: "P As Sb Bi V Nb Ta Ir", 6: "S Se Te Cr Mo W Ru", 7: "Mn Re", 8: "Os"}.items() for e in v.split()}
 HALOGENS = "F Cl Br I".split()
 FUELS = "Fe Ti Ni Co Mn Cu Nb Ta W Mo Zr Si Al V Cr Sn".split()     # metals that can replace a part of their oxide and burn with oxygen
-TOXIC = "As Be Cd Hg Pb Tl Se Te Os Ni Co Cr Sb V".split()
+TOXIC = "As Ba Be Cd Hg Pb Tl Se Te Os Ni Co Cr Sb V".split()
 
 
 def problem(comp, start):
@@ -41,7 +41,7 @@ def problem(comp, start):
     metals = set(comp) - set("H B C N O P S Se Te As Si".split()) - set(HALOGENS)
     plus = sum(CHARGE.get(e, 0) * v for e, v in comp.items())
     if len(comp) == 1:
-        return None if start or not set(comp) & {"P", "As", "F", "Cl", "Br"} else "poisonous element"
+        return "poisonous element" if set(comp) & ({"F", "Cl", "Br"} if start else {"P", "As", "F", "Cl", "Br"}) else None
     if 3 * n("N") + 2 * n("O") + n(*HALOGENS) > plus + .02 * sum(comp.values()):
         return "nitrate, chlorate, peroxide, azide or similar: can explode"
     if n("Mn") and 2 * n("O") - plus + 7 * n("Mn") > 5.5 * n("Mn") or start and n("Cr") and 2 * n("O") - plus + 6 * n("Cr") > 5 * n("Cr"):
@@ -55,6 +55,11 @@ def problem(comp, start):
     if not start and n("P", "As") and not n("O") and metals <= {"Li", "Na", "K", "Rb", "Cs", "Mg", "Ca", "Sr", "Ba", "Al", "Zn"}:
         return "gives off a deadly gas with moisture"
     return None
+
+
+def link(paper):
+    """Web address of a paper given as a DOI, as 'openalex W…' or as an address."""
+    return paper if paper.startswith("http") else "https://openalex.org/" + paper[9:] if paper.startswith("openalex ") else "https://doi.org/" + paper
 
 
 @dataclass
@@ -96,13 +101,15 @@ class Route:
 class Finder:
     def __init__(self, table=None):
         t = self.table = table or Table()
-        r = {k: {int(i): v for i, v in d.items()} for k, d in t.records.items()}
+        r = {k: {int(i): v for i, v in d.items()} for k, d in t.records.items() if k != "titles"}
+        self.titles = t.records.get("titles", {})
         self.names, self.used, self.papers, self.furnace = r["names"], r["used"], r["fast"], r["furnace"]
         self.names.update({t.find(a): b for a, b in (("LiH3O2", "LiOH·H2O"), ("Sr(OH)2", "Sr(OH)2"), ("Ba(OH)2", "Ba(OH)2"))})
         self.comps, self.relatives, self.close = {}, {}, {}
         col = t.column
         halide = (t.comp[:, [col[e] for e in HALOGENS]] > 0).any(1)
         self.wets = (t.simple | halide) & ~t.gas
+        self.feeds = (t.comp[:, col["O"]] > 0) | halide | t.simple & (t.comp[:, [col[e] for e in ("S", "Se", "P")]] > 0).any(1)     # what makes a fuel burn violently
         self.salt = [col[e] for e in HALOGENS]
         self.nonmetal = [col[e] for e in "H B C N O P S As Se Te".split() + HALOGENS]
         self.stock = [i for i, n in self.used.items() if n >= 4 and not t.simple[i] and problem(self.comp(i), True) is None
@@ -138,7 +145,7 @@ class Finder:
         else:
             celsius, hours = self.furnace_at(x)
             known = self.furnace.get(product)
-            d["furnace"] = {"celsius": round(celsius), "hours": hours, "from": f"{known[0]} published recipes" if known else "rule of thumb"}
+            d["furnace"] = {"celsius": round(celsius), "hours": hours, "from": "rule of thumb" if not known else f"{known[0]} published recipe{'s' * (known[0] > 1)}" + ("" if known[2] else ", which do not state the time")}
             if known:
                 d["published"] = [{"celsius": c, "hours": h, "from": p, "doi": q} for c, h, p, q in known[3]]
             top = min([t.num["Tm"][i] for i in x.right if not t.gas[i] and np.isfinite(t.num["Tm"][i])], default=2300.) - 273.15 - 100
@@ -150,7 +157,7 @@ class Finder:
             d["may give instead"] = [self.name(i) for i in r.instead]
         if product in self.relatives:
             d["new composition, treated as a mixture of"] = [self.name(i) for i in self.relatives[product]]
-        d["papers on fast synthesis"] = self.papers.get(product, [])
+        d["papers on fast synthesis"] = [{"title": self.titles.get(p, ""), "link": link(p)} for p in self.papers.get(product, [])]
         d["care"] = self.care(r, d["gas (litres from 10 g)"])
         return d
 
@@ -162,14 +169,21 @@ class Finder:
         gases = {self.name(i) for i in x.left if t.gas[i]}
         notes = []
         if r.violent:
-            notes.append("VIOLENT: throws out molten metal. Not for mixing by hand; take another route")
+            notes.append("VIOLENT: throws out molten or burning material. Do not mix these powders; take another route")
         elif r.speed != "F":
-            notes.append(f"glows at up to {r.own - 273:.0f} °C within seconds: gram amounts, behind a shield, away from anything that burns; follow the paper")
+            notes.append(f"glows at up to {r.own - 273:.0f} °C within seconds: gram amounts, behind a shield, away from anything that burns; "
+                         + ("follow the paper" if x.right[0] in self.papers else "no paper on it here, so only for people trained in this"))
+            if any(self.feeds[i] for i in x.left) and free:
+                notes.append("weigh exactly: with other amounts the same powders can get much hotter")
+        hot = r.own if r.speed != "F" else self.furnace_at(x)[0] + 273.15
+        vapour = sorted(self.name(i) for i in x.left if not t.gas[i] and t.num["Tb"][i] < hot)
+        if vapour:
+            notes.append(f"{', '.join(vapour)}: turns to vapour at this heat and can burst a closed tube")
         if free & set("Li Na K Rb Cs Ca Sr Ba Mg Al Ti Zr Hf P".split()):
             notes.append(f"fine {', '.join(sorted(free & set('Li Na K Rb Cs Ca Sr Ba Mg Al Ti Zr Hf P'.split())))} powder catches fire in air; never use water on it")
         if litres > 1:
-            notes.append(f"sets free {litres} litres of gas from 10 g: never in a closed vessel")
-        if gases & {"O2", "F2", "Cl2", "H2", "N2", "NH3"}:
+            notes.append(f"sets free {litres:g} litres of gas from 10 g: never in a closed vessel")
+        if gases & {"O2", "H2", "N2", "NH3"}:
             notes.append(f"needs {', '.join(sorted(gases))} gas" + (", which has to reach the inside of the powder" if r.speed != "F" else ""))
         poison = set().union(*left, *right) & set(TOXIC)
         if poison:
@@ -190,11 +204,18 @@ class Finder:
     def name(self, i):
         return self.names.get(int(i), self.table.names[int(i)])
 
-    def find(self, formula, start=False):
+    def row(self, formula):
+        """Row of a material in the table. A composition that is not there is added as a mixture of its relatives."""
         i, relatives = self.table.add(formula)
         if relatives:
-            self.wets = np.append(self.wets, False)
             self.relatives[i] = relatives
+            self.wets = np.append(self.wets, False)
+            self.feeds = np.append(self.feeds, bool(set(self.comp(i)) & {"O", *HALOGENS}))
+        return i
+
+    def find(self, formula, start=False):
+        """The same, but refuses what the finder leaves out for safety."""
+        i = self.row(formula)
         why = problem(self.comp(i), start)
         if why:
             raise ValueError(f"{formula} is left out: {why}")
@@ -275,7 +296,7 @@ class Finder:
         best = t.stable(atoms, hot, leave, trust=reaction.right)
         g = lambda i, n, hot, p: float(np.dot(n, t.gibbs(i, hot) + t.gas[i] * R * hot * np.log(p))) / atoms.sum() / 1e3
         left, right = np.array(reaction.left), np.array(reaction.right)
-        r.gap = max(0., g(right, reaction.n_right, hot, leave) - g(np.array(list(best)), list(best.values()), hot, leave))
+        r.gap = round(max(0., g(right, reaction.n_right, hot, leave) - g(np.array(list(best)), list(best.values()), hot, leave)), 6)
         r.drive = max(g(left, reaction.n_left, h, .2) - g(right, reaction.n_right, h, leave) for h in (T0, hot))      # possible at one end is enough
         r.lasts = self.lasts(reaction.right[0], own) if r.speed != "F" else np.inf
         r.instead = sorted(best, key=lambda i: -best[i] * t.atoms[i])
@@ -299,13 +320,12 @@ class Finder:
     def violent(self, rows, amount, own):
         t = self.table
         left = amount < 0
-        oxygen = (left & (t.comp[rows, t.column["O"]] > 0)).any(1)
-        metal = (left & t.simple[rows] & ~t.gas[rows]).any(1)
-        return oxygen & metal & (own >= VIOLENT)
+        fuel = (left & t.simple[rows] & ~t.gas[rows]).any(1)
+        return fuel & (left & self.feeds[rows]).any(1) & (own >= VIOLENT)
 
     def furnace_at(self, reaction):
         """Usual furnace temperature (°C) and time (h): published for the product, else a guess from its melting point that is
-        typically 150 °C off (straight line through 1,787 published recipes)."""
+        typically 150 °C off (straight line through the published recipes of 2,351 products). 12 h is the usual time."""
         for i in reaction.right:
             if i in self.furnace and self.furnace[i][1]:
                 return float(self.furnace[i][1]), float(self.furnace[i][2] or 12)
@@ -345,8 +365,8 @@ class Finder:
         t, f = self.table, self.table.find
         E = set(self.comp(x))
         need = [e for e in self.comp(x) if e not in "OH"] or list(E)
-        single, own, salt = {e: [int(t.pure[t.column[e]])] for e in need}, [], {e: [] for e in need}
-        for i in sorted(self.stock, key=lambda i: -self.used[i]):
+        single, own, salt = {e: [] if e in ("F", "Cl", "Br") else [int(t.pure[t.column[e]])] for e in need}, [], {e: [] for e in need}
+        for i in sorted(self.stock, key=lambda i: (-self.used[i], i)):
             c = set(self.comp(i))
             hit = [e for e in need if e in c]
             if i == x or not hit:
@@ -423,7 +443,7 @@ class Finder:
         cost = (100 * speed - 20 * sure + 6 * (by & ~t.gas[rows]).sum(1) + 2 * left.sum(1) + (left & t.gas[rows]).sum(1) + 8 * rare
                 - 1.5 * (left * usual[rows]).sum(1) / left.sum(1))
         routes, count, kinds = [], 0, {}
-        for k in np.argsort(cost, kind="stable"):
+        for k in np.argsort(np.round(cost, 6), kind="stable"):
             kind = speed[k], frozenset(rows[k][left[k] & t.simple[rows[k]] & ~t.gas[rows[k]]]), frozenset(rows[k][by[k]])
             if hot[k] or kinds.get(kind, 0) >= 3:                   # three variations of the same idea are enough
                 continue
@@ -446,13 +466,12 @@ class Finder:
 
     @staticmethod
     def tidy(routes):
-        """Of routes with the same starting materials and main product keep the one with the most stable by-products."""
-        best = {}
+        """Of routes with the same starting materials and main product keep the one with the most stable by-products (violent and calm ones apart)."""
+        best, key = {}, lambda r: (frozenset(r.reaction.left), r.reaction.right[0], r.violent)
         for r in routes:
-            key = frozenset(r.reaction.left), r.reaction.right[0]
-            if key not in best or r.gap < best[key].gap - 1e-6:
-                best[key] = r
-        return [r for r in routes if best[frozenset(r.reaction.left), r.reaction.right[0]] is r]
+            if key(r) not in best or r.gap < best[key(r)].gap - 1e-6:
+                best[key(r)] = r
+        return [r for r in routes if best[key(r)] is r]
 
     def blend(self, rows, amount):
         """For oxides: put in only as much of one element as metal as the mixture needs to burn by itself."""
@@ -472,7 +491,7 @@ class Finder:
                     both = np.unique(np.concatenate([r[a != 0], rows[j][amount[j] != 0]]))
                     v1, v0 = (np.array([w[q == i].sum() for i in both]) for q, w in ((r, a), (rows[j], amount[j])))
                     new_rows += [both] * 9
-                    new_amount += [f * v1 + (1 - f) * v0 for f in np.arange(1, 10) / 10]
+                    new_amount += [np.where(np.abs(v := f * v1 + (1 - f) * v0) < 1e-9, 0, v) for f in np.arange(1, 10) / 10]
                     break
         if not new_rows:
             return rows, amount
@@ -487,7 +506,7 @@ class Finder:
 
     # ---- start from given materials --------------------------------------------------------------------------------------
     def start(self, materials, top=10):
-        """Reactions that the given starting materials (formulas) can undergo, fastest first."""
+        """Reactions that the given starting materials (formulas) can undergo, fastest first. Violent ones lead the list as a warning."""
         t = self.table
         left = [self.find(m, True) for m in materials]
         if len(set(left)) != len(left) or not 1 <= len(left) <= 6:
@@ -500,9 +519,9 @@ class Finder:
                 inside = t.within(np.flatnonzero(t.comp[list(group)].any(0)))
                 c = t.comp[list(group)] / t.atoms[list(group), None]
                 parts = [p for p in itertools.product(range(1, steps + 1), repeat=n) if sum(p) == steps] if n > 1 else [(1,)]
-                outcome = {frozenset(t.stable(np.array(p) @ c, hot, .01, trust=group)) - set(group) for p in parts for hot in (T0, 1300.)}
+                outcome = sorted({frozenset(t.stable(np.array(p) @ c, hot, .01, trust=group)) - set(group) for p in parts for hot in (T0, 1300.)}, key=sorted)
                 count = Counter(i for o in outcome for i in o)
-                often = [i for i, _ in count.most_common(12)]
+                often = sorted(count, key=lambda i: (-count[i], i))[:12]
                 often += [g for g in gases if g in inside and g not in often]
                 known = [i for i in inside if i not in group and self.product(i)
                          and (t.measured[i] or i in self.papers or i in self.furnace or i in count or self.near(i))]
@@ -519,15 +538,16 @@ class Finder:
         own, speed, sure = self.judge(rows, amount)
         left_, right = amount < 0, amount > 0
         order = np.lexsort((right.sum(1), -left_.sum(1), ~sure, speed))
+        hot = self.violent(rows, amount, own)[order]
         routes = []
-        for k in order[:12 * top]:
+        for k in np.r_[order[hot][:3 * top], order[~hot][:12 * top]]:
             r = self.route(self.reaction(rows[k], amount[k]))
             if r.drive > (-1. if r.speed == "F" else 0.):
                 routes.append(r)
-        routes = [r for r in self.tidy(routes) if not self.doubt(r)]
+        routes = [r for r in self.tidy(routes) if r.violent or not self.doubt(r)]
         fame = lambda i: 0 if i in self.papers else 1 if i in self.furnace or t.simple[i] else 2
-        routes.sort(key=lambda r: ("SPF".index(r.speed), r.violent, r.lasts < r.own, not r.sure, r.gap > CLOSE, fame(r.reaction.right[0]), -len(r.reaction.left), len(r.reaction.right), r.gap))
-        return routes[:top]
+        routes.sort(key=lambda r: ("SPF".index(r.speed), r.lasts < r.own, not r.sure, r.gap > CLOSE, fame(r.reaction.right[0]), -len(r.reaction.left), len(r.reaction.right), r.gap))
+        return ([r for r in routes if r.violent][:max(1, top // 3)] + [r for r in routes if not r.violent])[:top]
 
     def near(self, i):
         """Is a compound at most CLOSE above the most stable mixture of its elements?"""

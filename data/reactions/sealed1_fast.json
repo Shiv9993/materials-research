@@ -1,0 +1,497 @@
+[
+{
+"left": "ZrO2 + C + Mg",
+"right": "ZrC + MgO",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.4028/www.scientific.net/amr.66.258"
+},
+{
+"left": "Ti + SiC + C",
+"right": "Ti3SiC2",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.1023/a:1024995126534"
+},
+{
+"left": "Al2O3 + B2O3 + Mg",
+"right": "AlB12 + MgO",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.17352/amp.000019"
+},
+{
+"left": "Al + B2O3",
+"right": "AlB12 + Al2O3",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.17352/ojc.000025"
+},
+{
+"left": "WO3 + C + Al",
+"right": "WC + Al2O3",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.4028/www.scientific.net/amr.415-417.226"
+},
+{
+"left": "TiO2 + B2O3 + Mg",
+"right": "TiB2 + MgO",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.4028/www.scientific.net/amm.347-350.1144"
+},
+{
+"left": "B2O3 + Al + C",
+"right": "B4C + Al2O3",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.53360/2788-7995-2026-3(23)-85"
+},
+{
+"left": "MnO + B2O3 + Mg",
+"right": "MnB + MgO",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.1080/00084433.2025.2605704"
+},
+{
+"left": "TiO2 + Mg + C",
+"right": "TiC + MgO",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.1007/bf00349651"
+},
+{
+"left": "WO3 + B2O3 + Al",
+"right": "WB + Al2O3",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.4028/www.scientific.net/amr.488-489.300"
+},
+{
+"left": "VO2 + Mg + Al + C",
+"right": "V2AlC + MgO",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.3103/s1061386224700249"
+},
+{
+"left": "Ti + BN",
+"right": "TiB2 + TiN",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.1142/s0217979209060646"
+},
+{
+"left": "TiO2 + Mg + Al + C",
+"right": "Ti2AlC + MgO",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.1134/s0020168518090170"
+},
+{
+"left": "SiO2 + C + Mg",
+"right": "SiC + MgO",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "openalex W2520502550"
+},
+{
+"left": "NiO + Al",
+"right": "NiAl + Al2O3",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.1063/1.3160222"
+},
+{
+"left": "TiO2 + Al + C",
+"right": "TiC + Al2O3",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "openalex W3155658824"
+},
+{
+"left": "Nb2O5 + Al + Al4C3",
+"right": "Nb2AlC + Al2O3",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.1016/j.jallcom.2010.02.113"
+},
+{
+"left": "Mn + Si + N2",
+"right": "MnSiN2",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.4028/www.scientific.net/amr.26-28.919"
+},
+{
+"left": "Cr2O3 + Al + Al4C3",
+"right": "Cr2AlC + Al2O3",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.1016/j.jallcom.2010.09.169"
+},
+{
+"left": "TiO2 + Mg + Si + C",
+"right": "Ti3SiC2 + MgO",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.1134/s0020168520120171"
+},
+{
+"left": "Al + B2O3",
+"right": "AlB2 + Al2O3",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.17073/1683-4518-2019-1-27-36"
+},
+{
+"left": "Cu + Ti + Al",
+"right": "Cu2TiAl",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.3103/s1067821221010053"
+},
+{
+"left": "Cr2O3 + Al + B",
+"right": "CrB2 + Al2O3",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.22226/2410-3535-2020-2-135-140"
+},
+{
+"left": "Zr + O2",
+"right": "ZrO2",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.1021/jp963932r"
+},
+{
+"left": "Ta + Si",
+"right": "TaSi2",
+"go": "yes",
+"itself": "preheat",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.36410/jcpr.2010.11.1.69"
+},
+{
+"left": "FeTiO3 + Mg",
+"right": "TiFe + MgO",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.1016/s1001-0521(07)60089-8"
+},
+{
+"left": "Mg + Si + N2",
+"right": "MgSiN2",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.4028/www.scientific.net/kem.336-338.935"
+},
+{
+"left": "TiO2 + Al + C",
+"right": "Ti3AlC2 + Al2O3",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.1016/j.apt.2018.11.007"
+},
+{
+"left": "Fe + V2O5 + Al",
+"right": "Fe2VAl + Al2O3",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.1016/j.jallcom.2014.05.137"
+},
+{
+"left": "MnO2 + Al + C",
+"right": "Mn3AlC + Al2O3",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.1016/j.heliyon.2025.e43364"
+},
+{
+"left": "MoO3 + Al + Si",
+"right": "MoSi2 + Al2O3",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "openalex W2283641391"
+},
+{
+"left": "HfO2 + B2O3 + Mg",
+"right": "HfB2 + MgO",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.1111/jace.15297"
+},
+{
+"left": "Mo + Al + B2O3",
+"right": "MoAlB + Al2O3",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.1016/j.jmrt.2022.03.126"
+},
+{
+"left": "Fe + Ti",
+"right": "TiFe",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "openalex W2357108639"
+},
+{
+"left": "Fe + Mn + Si",
+"right": "Fe2MnSi",
+"go": "yes",
+"itself": "yes",
+"own_temperature": "1388",
+"speed_mm_s": "",
+"doi": "10.3103/s1061386226700032"
+},
+{
+"left": "Mo + Si + B",
+"right": "Mo5SiB2",
+"go": "yes",
+"itself": "preheat",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "openalex W2354424285"
+},
+{
+"left": "Si + B",
+"right": "SiB6",
+"go": "no",
+"itself": "no",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.1155/2021/9991967"
+},
+{
+"left": "Fe2O3 + B2O3 + Mg",
+"right": "FeB + MgO",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.31577/km.2025.5-6.279"
+},
+{
+"left": "TiO2 + Al",
+"right": "TiAl + Al2O3",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "openalex W1027117269"
+},
+{
+"left": "FeTiO3 + B2O3 + Al",
+"right": "Fe3Al + TiB2 + Al2O3",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.1016/j.proeng.2012.01.1320"
+},
+{
+"left": "TiFe + Co + C",
+"right": "TiC + FeCo",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.1179/1743290112y.0000000042"
+},
+{
+"left": "Al4C3 + Ti",
+"right": "TiC + TiAl3",
+"go": "yes",
+"itself": "preheat",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.31643/2018/6445.9"
+},
+{
+"left": "TiC + Si",
+"right": "TiSi2 + SiC",
+"go": "yes",
+"itself": "preheat",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.36410/jcpr.2010.11.2.215"
+},
+{
+"left": "Ti + Al + B4C",
+"right": "TiB2 + Ti2AlC",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.2497/jjspm.44.535"
+},
+{
+"left": "WO3 + Si + Al",
+"right": "WSi2 + Al2O3",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.2109/jcersj2.122.496"
+},
+{
+"left": "WO3 + B2O3 + Al",
+"right": "W2B + Al2O3",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.2109/jcersj2.122.496"
+},
+{
+"left": "WO3 + Si + Mg",
+"right": "W5Si3 + MgO",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.3103/s1061386219010096"
+},
+{
+"left": "Hf + Si",
+"right": "HfSi2",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.1021/ie4032692"
+},
+{
+"left": "TiFe + C",
+"right": "TiC + Fe",
+"go": "yes",
+"itself": "preheat",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.1063/5.0084735"
+},
+{
+"left": "BaO2 + TiO2 + Al",
+"right": "BaTiO3 + BaAl2O4",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.1088/1757-899x/18/7/072001"
+},
+{
+"left": "Gd2O3 + Ti + CuO",
+"right": "Gd2Ti2O7 + Cu",
+"go": "yes",
+"itself": "yes",
+"own_temperature": "1975",
+"speed_mm_s": "",
+"doi": "10.1007/s40145-017-0254-0"
+},
+{
+"left": "Si + SiO2 + N2",
+"right": "Si2N2O",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.17073/1683-4518-2019-6-50-54"
+},
+{
+"left": "TaCl5 + Li3N",
+"right": "TaN + LiCl + N2",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.1021/ic001265h"
+},
+{
+"left": "CrCl3 + Li3N",
+"right": "Cr2N + LiCl + N2",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.1039/a802149j"
+},
+{
+"left": "TiCl3 + Na2O2",
+"right": "TiO2 + NaCl + O2",
+"go": "yes",
+"itself": "",
+"own_temperature": "",
+"speed_mm_s": "",
+"doi": "10.1021/cm0528328"
+}
+]

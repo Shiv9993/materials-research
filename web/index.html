@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fast reaction finder</title>
+<meta name="claude:search" content="A chemistry tool for solid materials. Type a formula, a few powders or a whole reaction and get the reactions that can happen, sorted into seconds or furnace, with temperature, weights, published papers and safety notes. A simulated pellet can be lit and changed with sliders. Also known as a combustion synthesis (SHS) finder or reaction predictor.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="band">
+  <div class="wide">
+    <h1>Fast reaction finder</h1>
+    <p class="lead">Name a solid material. You get the reactions that can make it, fastest first, and a pellet you can light.</p>
+    <form id="form">
+      <fieldset class="modes">
+        <legend class="hidden">What do you know?</legend>
+        <label><input type="radio" name="mode" id="mode-make" value="make" checked><span>Make a solid</span></label>
+        <label><input type="radio" name="mode" id="mode-start" value="start"><span>Mix powders</span></label>
+        <label><input type="radio" name="mode" id="mode-equation" value="equation"><span>Check a reaction</span></label>
+      </fieldset>
+      <div class="ask">
+        <label class="hidden" for="q">Formula, powders or reaction</label>
+        <input id="q" type="text" value="Ti3SiC2" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <button class="go">Find</button>
+      </div>
+    </form>
+    <p class="chips" id="chips"></p>
+  </div>
+</header>
+
+<main>
+<section class="band stage" aria-label="Reactions and simulated pellet">
+  <div class="wide">
+    <p id="say" role="status">Loading the table of materials</p>
+    <div id="routes" class="routes"></div>
+    <div>
+    <div class="now">
+      <h2 id="equation"></h2>
+      <p id="class"></p>
+    </div>
+    <div id="lab">
+      <div id="picture">
+        <canvas id="pellet" role="img" aria-label="A pressed pellet, 3 cm long, lit at its left end"></canvas>
+        <svg id="chart" role="img" aria-label="Temperature along the pellet"></svg>
+        <p id="tip" hidden></p>
+      </div>
+      <div class="clock">
+        <button class="go" id="light" type="button">Light it</button>
+        <output id="seconds">0.0 s</output>
+        <label class="hidden" for="time">Time</label><input id="time" type="range" min="0" max="1000" value="0">
+        <p id="result"></p>
+      </div>
+      <div class="knobs" id="knobs">
+        <label for="heat">Preheat it to <b id="heat-o"></b><input id="heat" type="range" min="25" max="725" step="25" value="25"></label>
+        <label for="mix">Product mixed in <b id="mix-o"></b><input id="mix" type="range" min="0" max="60" step="5" value="0"></label>
+        <label for="size">Pellet width <b id="size-o"></b><input id="size" type="range" min="4" max="40" step="1" value="12"></label>
+        <label for="powder">Powder <select id="powder"><option value="2.8">very fine, reacts fast</option><option value="1" selected>usual</option><option value="0.36">coarse, reacts slowly</option></select></label>
+      </div>
+      <p id="why"></p>
+    </div>
+    <div id="oven" hidden>
+      <p id="oven-says"></p>
+      <label for="celsius">Furnace at <b id="celsius-o"></b><input id="celsius" type="range" min="400" max="2000" step="10" value="1000"></label>
+      <p><output id="oven-time"></output> <span id="oven-note"></span></p>
+    </div>
+    <p id="stop" hidden></p>
+    </div>
+  </div>
+</section>
+
+<section class="band" aria-label="Details of the chosen reaction">
+  <div class="wide three" id="details"></div>
+</section>
+
+<section class="band fire">
+  <div class="wide">
+    <h2>A day or more in the furnace, seconds when lit</h2>
+    <p class="lead">626 materials in the table usually take a day or more in the furnace. For 348 of them the finder is sure of a mixture that burns through in seconds. Papers we know of have burned only 3 of these. The rest is open: something to test, not yet a fact.</p>
+    <div id="days"></div>
+    <p class="small">Bars: usual time in published furnace recipes. The same material from a 3 cm pellet takes 2 to 6 seconds in the simulation, which can be off by a factor of three. Some long furnace runs were meant to grow large crystals; burning gives powder.</p>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wide trust">
+    <div>
+      <h2>How far you can trust it</h2>
+      <p>The rule was fixed and saved before the last test. Then it had to say “seconds” or “furnace” for 135 published reactions it had never seen.</p>
+      <p>135 right answers in a row prove at least 97 %, not 100 %. In the test before that, 114 of 120 were right; the rule was then corrected once: nothing counts as fast without a fuel or a salt that swaps partners.</p>
+      <p>“Sure” means the answer stays the same even if the heat of the reaction is off by two standard errors.</p>
+      <p>What it cannot know: your powder size, how hard you press, how pure your powders are. So take speeds and times as rough numbers, and “seconds or furnace” as the solid answer.</p>
+    </div>
+    <div id="proof"></div>
+  </div>
+</section>
+</main>
+
+<footer class="band">
+  <div class="wide">
+    <p>Everything runs in your browser; nothing you type is sent anywhere. For trained people in a proper lab. The finder leaves out organic chemistry, explosives, strong oxidisers, poisonous gases and violent reactions.</p>
+    <p>Energies: <a href="https://materialsproject.org">Materials Project</a> (CC BY 4.0), corrected with measured heats of formation. Heat contents: NASA. Furnace recipes: <a href="https://doi.org/10.1038/s41597-019-0224-1">Kononova et al. 2019</a>. Burning reactions: papers listed in <a href="https://openalex.org">OpenAlex</a>. Test recipes: Open Materials Guide (CC BY 4.0).</p>
+  </div>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

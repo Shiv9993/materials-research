@@ -92,8 +92,20 @@ def test_dangerous_materials_are_left_out(finder):
             finder.start([name, "Al"])
     assert finder.equation("Fe2O3 + 2 Al -> 2 Fe + Al2O3").violent
     assert not any(r.violent for r in finder.make("Fe3Al", 20)[0])
+    for powders in (["Al", "Fe2O3"], ["Al", "CuO"]):                # a violent mixture comes first, as a warning, and without weights
+        first = finder.start(powders)[0]
+        d = finder.describe(first, simulate=False)
+        assert first.violent and "VIOLENT" in " ".join(d["care"]) and "mix (% by weight)" not in d
+    for gas in ("F2", "Cl2", "Br2"):
+        with pytest.raises(ValueError, match="poison"):
+            finder.start(["Mg", gas])
     for r in finder.make("BaTiO3", 20)[0]:
         assert not {finder.name(i) for i in r.reaction.left} & {"BaO2", "Ba(NO3)2", "Ba"}
+
+
+def test_furnace_records_count_only_the_main_heating_step(finder):
+    hours = {name: finder.furnace[finder.table.find(name)][2] for name in ("Nb2AlC", "Ti3SiC2", "BaTiO3", "LiMn2O4")}
+    assert hours == {"Nb2AlC": 1, "Ti3SiC2": 3, "BaTiO3": 4, "LiMn2O4": 20}       # not the day of ball milling before it
 
 
 def test_new_compositions(finder):
@@ -102,6 +114,15 @@ def test_new_compositions(finder):
     for bad in ("Xx2O3", "He2Ti", "Ti)2"):
         with pytest.raises(ValueError):
             finder.make(bad)
+
+
+def test_new_compositions_do_not_change_later_answers(finder):
+    fresh, used = Finder(), Finder()
+    for name in ("FeAl3", "Ti0.5Zr0.5C"):
+        assert used.find(name) >= used.table.known == len(fresh.table)
+    for ask in (lambda f: f.start(["Al", "Fe2O3"]), lambda f: f.start(["Ti", "Zr", "C"]), lambda f: f.make("ZrC")[0]):
+        a, b = [[(r.reaction.text(f.name), r.speed, r.sure, round(r.gap, 9)) for r in ask(f)] for f in (fresh, used)]
+        assert a == b and a
 
 
 def test_simulated_pellet():
