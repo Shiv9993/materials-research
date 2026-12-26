@@ -37,14 +37,17 @@ def say(*a):
 
 
 def check(tester, test=FULL, material=M):
-    """The GPU must agree with the reference simulator before any result counts."""
+    """The GPU must agree with the reference simulator before any result counts. The slow full test is compared with stored values of the
+    calibrated material, the others with the simulator itself."""
+    if test == FULL and material != M:
+        raise ValueError("the stored values of the full test hold for the calibrated material only")
     x = random_designs(12, np.random.default_rng(0))
     x = x[np.argsort(expand(x).mean((1, 2)))]
     reference = CHECK if test == FULL else np.array([tensile_test(test.build(p), test.material(material), every=test.every)[0] / 1e6 for p in expand(x)])
     error = np.abs(np.log(tester.run(expand(x)) / 1e6 / reference))
     say(f"check of {test} against the reference simulator: median deviation {np.median(error):.2%}, largest {error.max():.2%}, {(error < .01).sum()} of 12 within 1 %")
     if np.median(error) > 0.02 or test == FULL and error.max() > 0.2:       # a rounding difference can send a crack another way
-        raise SystemExit("the GPU simulator disagrees with the reference")
+        raise RuntimeError("the GPU simulator disagrees with the reference")
     tester.work = 0
 
 

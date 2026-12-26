@@ -16,6 +16,7 @@ import json
 import os
 import sys
 import time
+from concurrent.futures import ProcessPoolExecutor
 from multiprocessing import get_context
 from pathlib import Path
 
@@ -119,7 +120,8 @@ def ours(job):
     experience, material = Experience.load(device=device), random_material(number) if number else Material()
     lab = Core(material) if device == "cpu" else Lab(int(device[-1]), material)
     if device != "cpu":
-        for test in (QUICK, MIDDLE, FULL):
+        check(Lab(int(device[-1])).tester(FULL))
+        for test in (QUICK, MIDDLE):
             check(lab.tester(test), test, material)
     for s in seeds:
         search = Recall(s, experience, material=material, device=device) if kind == "ours" else Search(s, material=material, device=device) if kind == "scratch" else Known(experience, material)
@@ -127,7 +129,7 @@ def ours(job):
         save_tracks(lab.race({name: search}, lambda n, t: t.spent() >= budget or (kind == "known" and t.count(FULL) == len(search.order)), report), FOLDER / f"{kind}_{number}_{s}.npz")
 
 
-def on_gpu(jobs):
+def one_after_another(jobs):
     for job in jobs:
         ours(job)
 
@@ -180,8 +182,8 @@ def again(processes):
     second = second_values()
     todo = {(m, x[i].tobytes()): x[i] for m in NUMBERS for kind in ("nmo", "ours") for x, _, _, steps in fronts(kind, m) for best in steps for i in best}
     todo = [(k, b) for k, b in todo.items() if k not in second]
-    with get_context("spawn").Pool(processes) as pool:
-        for n, ((k, _), (t, _)) in enumerate(zip(todo, pool.imap(simulate, [(FULL, b, random_material(m) if m else Material()) for (m, _), b in todo])), 1):
+    with ProcessPoolExecutor(processes, get_context("spawn")) as pool:
+        for n, ((k, _), (t, _)) in enumerate(zip(todo, pool.map(simulate, [(FULL, b, random_material(m) if m else Material()) for (m, _), b in todo])), 1):
             second[k] = t
             if n % 20 == 0 or n == len(todo):
                 say(f"{n} of {len(todo)} designs simulated again")
@@ -264,12 +266,11 @@ def main():
             j.join()
         sys.exit(any(j.exitcode for j in jobs))
     if a.device == "cuda":                                          # one search at a time on each GPU, so that its elapsed time means something
-        with context.Pool(a.gpus) as pool:
-            for r in [pool.apply_async(on_gpu, ([(m, seeds, f"cuda:{g}", budget, a.task) for m in materials[g::a.gpus]],)) for g in range(a.gpus)]:
-                r.get()
+        jobs = [[(m, seeds, f"cuda:{g}", budget, a.task) for m in materials[g::a.gpus]] for g in range(a.gpus)]
     else:
-        with context.Pool(a.processes) as pool:
-            pool.map(ours, [(m, [s], "cpu", budget, a.task) for s in seeds for m in materials], chunksize=1)
+        jobs = [[(m, [s], "cpu", budget, a.task)] for s in seeds for m in materials]
+    with ProcessPoolExecutor(a.gpus if a.device == "cuda" else a.processes, context) as pool:
+        list(pool.map(one_after_another, jobs))
 
 
 if __name__ == "__main__":
