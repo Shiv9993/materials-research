@@ -67,7 +67,7 @@ class Route:
     start: float = T0                                               # preheating it needs, K
     gap: float = 0.                                                 # kJ per mol of atoms that another mixture would be more stable
     instead: list = field(default_factory=list)                     # rows of that other mixture
-    drive: float = 0.                                               # free energy given off in kJ per mol of atoms, at the furnace or room temperature
+    drive: float = 0.                                               # free energy given off in kJ per mol of atoms, at room or furnace temperature, whichever is more
     lasts: float = np.inf                                           # above this temperature (K) the product gives off gas and falls apart
     violent: bool = False
 
@@ -273,9 +273,10 @@ class Finder:
         hot = self.furnace_at(reaction)[0] + 273.15 if r.speed == "F" else T0
         leave = .01 if r.speed == "F" else 1.
         best = t.stable(atoms, hot, leave, trust=reaction.right)
-        g = lambda i, n, p=leave: float(np.dot(n, t.gibbs(i, hot) + t.gas[i] * R * hot * np.log(p))) / atoms.sum() / 1e3
-        r.gap = max(0., g(np.array(reaction.right), reaction.n_right) - g(np.array(list(best)), list(best.values())))
-        r.drive = g(np.array(reaction.left), reaction.n_left, .2) - g(np.array(reaction.right), reaction.n_right)
+        g = lambda i, n, hot, p: float(np.dot(n, t.gibbs(i, hot) + t.gas[i] * R * hot * np.log(p))) / atoms.sum() / 1e3
+        left, right = np.array(reaction.left), np.array(reaction.right)
+        r.gap = max(0., g(right, reaction.n_right, hot, leave) - g(np.array(list(best)), list(best.values()), hot, leave))
+        r.drive = max(g(left, reaction.n_left, h, .2) - g(right, reaction.n_right, h, leave) for h in (T0, hot))      # possible at one end is enough
         r.lasts = self.lasts(reaction.right[0], own) if r.speed != "F" else np.inf
         r.instead = sorted(best, key=lambda i: -best[i] * t.atoms[i])
         r.violent = bool(self.violent(rows, amount, np.array([own]))[0])
@@ -435,7 +436,8 @@ class Finder:
                 break
         routes = self.tidy(routes)
         routes = [r for r in routes if not self.doubt(r)] or routes
-        routes.sort(key=lambda r: ("SPF".index(r.speed), r.lasts < r.own, not r.sure))
+        waste = lambda r: any(not t.gas[i] for i in r.reaction.right[1:])      # a solid by-product has to be washed out afterwards
+        routes.sort(key=lambda r: (r.speed == "F", r.lasts < r.own, not r.sure, waste(r), "SPF".index(r.speed)))
         return routes[:top], int(hot.sum())
 
     def doubt(self, r):
