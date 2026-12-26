@@ -1,0 +1,10 @@
+{
+ "what": "simulation work spent on building the planner's memory, in average full simulations",
+ "searches from scratch, materials 1 to 20": 1986,
+ "first table: the best designs tested on all these materials (part of it estimated)": 270,
+ "first round of practice, 32 materials": 799,
+ "second table": 514,
+ "second round of practice, 36 materials": 919,
+ "third table, the memory in this package": 306,
+ "total": 4794
+}

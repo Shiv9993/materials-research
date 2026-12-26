@@ -53,6 +53,18 @@ python -m matengine composite --stiffness 0.8 --save pattern.csv      # toughest
 python -m matengine composite --simulate pattern.csv                  # check any 20 x 20 pattern of 0 and 1 yourself, about 20 s
 ```
 
+**Design a composite of your own two materials.** Describe them in a JSON file, in SI units and in the order soft, rigid, interface. What you
+leave out keeps the value of the calibrated material. The planner remembers searches on 36 other materials and needs about four minutes on a
+laptop.
+
+```bash
+echo '{"modulus": [2e6, 8e8, 3e8], "strength": [2e5, 5e6, 5e7]}' > mine.json
+python -m matengine design mine.json --save designs                   # best trade-offs found, one 20 x 20 pattern per file
+```
+
+`modulus` is Young's modulus (Pa), `strength` the strain energy at which the material fails (J/m³). `stiffness`, `poisson` and `damping` work
+the same way.
+
 From Python:
 
 ```python
@@ -60,6 +72,7 @@ from matengine.synthesis import Recipes, RecipeModel, Structures      # recipe m
 from matengine.lab.experiments import ExperimentPlanner               # next experiment
 from matengine.lab import contacts, exact, route                      # contact placement, proof, route
 from matengine.composites.planner import Search                       # composite search
+from matengine.composites.experience import Experience, Recall        # the same with a memory of earlier searches
 ```
 
 ## Reproduce
@@ -77,6 +90,9 @@ python benchmarks/composites.py nsga2 --seeds 0 1 2 3                 # composit
 python benchmarks/composites.py nmo --seeds 0 1 2 3 --hours 7
 python benchmarks/composites.py ours --seeds 0 1 2 3 4 5 6 7 8 9 --processes 4
 python benchmarks/composites.py summary && python benchmarks/composites.py library
+python benchmarks/new_materials.py nmo                                # new materials: NMO from scratch, two at a time on two GPUs, 3.3 hours each
+python benchmarks/new_materials.py ours --device cuda                 # the planner with memory; also: known, scratch, again, then: summary
+python benchmarks/experience.py --help                                # how the memory was built, days on 4 cores
 python benchmarks/figures.py
 ```
 

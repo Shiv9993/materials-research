@@ -1,0 +1,286 @@
+{
+ "material 101": {
+  "NMO": {
+   "runs": 1,
+   "hypervolume at the end": 1.143,
+   "work until its last improvement": 575.8,
+   "seconds until then": 10681,
+   "work until 99 % of its hypervolume": 542.9,
+   "hypervolume at 1 % of its work": 0.581
+  },
+  "planner with memory": {
+   "runs": 5,
+   "work until the mean of the runs is as good": 1.4,
+   "less work, %": 99.75,
+   "work of each run": [
+    1.4,
+    1.4,
+    1.4,
+    1.4,
+    1.4
+   ],
+   "full simulations of each run": [
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "seconds of each run": [
+    58,
+    59,
+    24,
+    25,
+    25
+   ],
+   "hypervolume at 1 % of that work": 2.186,
+   "hypervolume at the end": 2.377,
+   "work at the end": 20.3
+  }
+ },
+ "material 102": {
+  "NMO": {
+   "runs": 1,
+   "hypervolume at the end": 2.065,
+   "work until its last improvement": 792.0,
+   "seconds until then": 10720,
+   "work until 99 % of its hypervolume": 581.4,
+   "hypervolume at 1 % of its work": 0.0
+  },
+  "planner with memory": {
+   "runs": 5,
+   "work until the mean of the runs is as good": 3.6,
+   "less work, %": 99.55,
+   "work of each run": [
+    3.3,
+    2.3,
+    3.6,
+    3.8,
+    2.3
+   ],
+   "full simulations of each run": [
+    3,
+    2,
+    3,
+    3,
+    2
+   ],
+   "seconds of each run": [
+    132,
+    94,
+    70,
+    72,
+    44
+   ],
+   "hypervolume at 1 % of that work": 2.342,
+   "hypervolume at the end": 2.55,
+   "work at the end": 19.8
+  }
+ },
+ "material 103": {
+  "NMO": {
+   "runs": 1,
+   "hypervolume at the end": 2.124,
+   "work until its last improvement": 675.9,
+   "seconds until then": 10863,
+   "work until 99 % of its hypervolume": 580.1,
+   "hypervolume at 1 % of its work": 0.723
+  },
+  "planner with memory": {
+   "runs": 5,
+   "work until the mean of the runs is as good": 4.7,
+   "less work, %": 99.31,
+   "work of each run": [
+    5.0,
+    2.8,
+    3.7,
+    4.7,
+    5.8
+   ],
+   "full simulations of each run": [
+    5,
+    3,
+    4,
+    5,
+    6
+   ],
+   "seconds of each run": [
+    215,
+    122,
+    77,
+    98,
+    181
+   ],
+   "hypervolume at 1 % of that work": 2.304,
+   "hypervolume at the end": 2.485,
+   "work at the end": 19.9
+  }
+ },
+ "material 104": {
+  "NMO": {
+   "runs": 1,
+   "hypervolume at the end": 1.958,
+   "work until its last improvement": 854.5,
+   "seconds until then": 10710,
+   "work until 99 % of its hypervolume": 650.2,
+   "hypervolume at 1 % of its work": 0.739
+  },
+  "planner with memory": {
+   "runs": 5,
+   "work until the mean of the runs is as good": 19.7,
+   "less work, %": 97.69,
+   "work of each run": [
+    10.6,
+    null,
+    14.4,
+    null,
+    17.7
+   ],
+   "full simulations of each run": [
+    11,
+    null,
+    15,
+    null,
+    18
+   ],
+   "seconds of each run": [
+    479,
+    null,
+    332,
+    null,
+    458
+   ],
+   "hypervolume at 1 % of that work": 1.897,
+   "hypervolume at the end": 1.962,
+   "work at the end": 20.1
+  }
+ },
+ "calibrated material": {
+  "NMO": {
+   "runs": 4,
+   "hypervolume at the end": 3.926,
+   "work until its last improvement": 979.2,
+   "seconds until then": null,
+   "work until 99 % of its hypervolume": 862.3,
+   "hypervolume at 1 % of its work": 0.316
+  },
+  "planner with memory": {
+   "runs": 5,
+   "work until the mean of the runs is as good": 6.1,
+   "less work, %": 99.38,
+   "work of each run": [
+    6.3,
+    6.1,
+    8.0,
+    6.0,
+    6.0
+   ],
+   "full simulations of each run": [
+    3,
+    3,
+    4,
+    3,
+    3
+   ],
+   "seconds of each run": [
+    295,
+    107,
+    235,
+    176,
+    108
+   ],
+   "hypervolume at 1 % of that work": 4.338,
+   "hypervolume at the end": 4.847,
+   "work at the end": 19.8
+  },
+  "planner without memory": {
+   "runs": 10,
+   "work until the mean of the runs is as good": 70.7,
+   "less work, %": 92.78,
+   "work of each run": [
+    136.0,
+    58.8,
+    null,
+    47.3,
+    81.6,
+    64.9,
+    99.1,
+    92.0,
+    87.2,
+    61.2
+   ],
+   "full simulations of each run": [
+    40,
+    14,
+    null,
+    14,
+    24,
+    20,
+    32,
+    28,
+    22,
+    18
+   ],
+   "seconds of each run": [
+    516,
+    201,
+    null,
+    215,
+    305,
+    262,
+    400,
+    341,
+    291,
+    241
+   ],
+   "hypervolume at 1 % of that work": 0.0,
+   "hypervolume at the end": 4.824,
+   "work at the end": 276.5
+  },
+  "planner with memory against NSGA-II after 20,000 simulations": {
+   "runs": 5,
+   "work until the mean of the runs is as good": 12.4,
+   "less work, %": 99.94,
+   "work of each run": [
+    16.3,
+    12.3,
+    11.6,
+    12.4,
+    15.1
+   ],
+   "full simulations of each run": [
+    8,
+    6,
+    6,
+    6,
+    7
+   ],
+   "seconds of each run": [
+    517,
+    226,
+    312,
+    365,
+    277
+   ],
+   "hypervolume at 1 % of that work": 4.847,
+   "hypervolume at the end": 4.847,
+   "work at the end": 19.8
+  }
+ },
+ "all materials, planner with memory": {
+  "less work than NMO in the median run of the median material, %": 99.38,
+  "95 % interval": [
+   98.32,
+   99.75
+  ],
+  "runs that save at least 99 %": "20 of 25"
+ },
+ "all materials, planner without memory": {
+  "less work than NMO in the median run of the median material, %": 91.38,
+  "95 % interval": [
+   88.36,
+   93.75
+  ],
+  "runs that save at least 99 %": "0 of 10"
+ }
+}
