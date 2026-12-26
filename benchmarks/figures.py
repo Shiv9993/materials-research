@@ -129,11 +129,11 @@ def new_materials():
     fig, ax = plt.subplots(figsize=(7.2, 4.4), layout="constrained")
     ax.axhline(1, color=MUTED, lw=1.5, ls=(0, (6, 4)), zorder=1)
     ax.axvline(1, color=MUTED, lw=1.5, ls=(0, (2, 3)), zorder=1)
-    for kind, label, color in (("nmo", "MIT's NMO, starts from nothing", ORANGE), ("known", "Memory without planner", MUTED), ("ours", "This work, planner with memory", BLUE)):
+    for kind, label, color in (("ours", "This work, planner with memory", BLUE), ("known", "The memory without planner", MUTED), ("nmo", "MIT's NMO", ORANGE)):
         for y in lines[kind] if kind != "known" else []:
             ax.step(work, y, where="post", color=color, lw=1, alpha=.35)
         n = np.isfinite(lines[kind]).all(0)
-        ax.step(work[n], np.mean(lines[kind], 0)[n], where="post", color=color, lw=2.5 if kind != "known" else 1.5, label=f"{label}, mean of {len(lines[kind])} materials")
+        ax.step(work[n], np.mean(lines[kind], 0)[n], where="post", color=color, lw=2.5 if kind != "known" else 1.5, label=label)
     ax.set_xscale("log")
     ax.set_xlim(0.04, 110)
     ax.set_ylim(0)
@@ -147,7 +147,8 @@ def new_materials():
     ax.set_axisbelow(True)
     ax.tick_params(length=0)
     ax.legend(frameon=False, loc="upper right")
-    ax.set_title("Search on five materials the memory has never seen", pad=12)
+    ax.set_title("Search on five materials that the memory does not know", pad=24)
+    ax.text(0, 1.025, "Thick: mean of the five materials. Thin: each material, for this work the mean of its searches.", transform=ax.transAxes, color=MUTED, fontsize=9)
     fig.savefig(ROOT / "docs/img/new_materials.png")
 
 
