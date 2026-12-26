@@ -253,8 +253,8 @@ planner learned on these five is in the memory. Its settings were chosen on prac
 
 * **99.4 % less work than NMO** in the median search on the median material (95 % interval 98.3 to 99.75). 20 of 25 searches save at least 99 %.
 * **99.9 % less time.** Ten more searches per material ran on a T4 GPU, one at a time. On four of the five materials the median search reaches
-  NMO's level after 2 to 12 seconds; NMO needed 3 hours on the same kind of GPU. Starting the program and loading the memory adds about 4
-  seconds. These searches also confirm the work: 40 of 50 save at least 99 %.
+  NMO's level after 2 to 12 seconds; NMO needed 3 hours on the same kind of GPU. Starting the program, loading the memory and compiling the
+  code for the GPU add about 10 seconds, once. These searches also confirm the work: 40 of 50 save at least 99 %.
 * **Material 104 is the exception.** Of its 15 searches, five reached NMO's level within the work of 20 simulations, and none of them saved 99 %.
 * **It is not luck.** I simulated all winning designs of NMO and of the 25 searches a second time, the planner's own with constants changed by one
   part in a million, enough to send a crack another way. The result stays the same: 99.4 %, 20 of 25.
@@ -266,7 +266,8 @@ planner learned on these five is in the memory. Its settings were chosen on prac
 
 **The price.** Building the memory took the work of about 4,800 full simulations, as much as six runs of NMO, once
 (`results/composites/practice.json`). Measured against NMO, that pays from about the seventh new material on; measured against this planner
-without memory, only after about sixty. The memory comes with this package, so nobody has to pay the price again.
+without memory, only after about sixty. The memory comes with this package, so nobody has to pay the price again. All practice searches are
+stored too; `benchmarks/experience.py table` built the same memory from them once more, with the same designs and 99.6 % of the values within 5 %.
 
 ### What to keep in mind
 
