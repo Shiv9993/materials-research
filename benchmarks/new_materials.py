@@ -3,6 +3,7 @@
     python benchmarks/new_materials.py nmo --materials 101 102 103 104          # MIT's NMO from scratch on materials nobody tuned on (needs a GPU)
     python benchmarks/new_materials.py ours --device cuda                       # the planner with memory, one search at a time on each GPU
     python benchmarks/new_materials.py known --device cuda                      # full tests of the designs that were best on average on earlier materials
+    python benchmarks/new_materials.py scratch --seeds 0 --budget 150           # the planner without memory
     python benchmarks/new_materials.py again                                    # simulates the best designs of all runs a second time, on the CPU
     python benchmarks/new_materials.py summary                                  # work of each until it has what NMO has at its end
 
@@ -27,7 +28,7 @@ from matengine.composites.designs import K, expand  # noqa: E402
 from matengine.composites.evolution import hypervolume, rank_and_crowding  # noqa: E402
 from matengine.composites.experience import Experience, Recall  # noqa: E402
 from matengine.composites.materials import random_material  # noqa: E402
-from matengine.composites.planner import FULL, MIDDLE, QUICK, UNIT, _best_batch, simulate  # noqa: E402
+from matengine.composites.planner import FULL, MIDDLE, QUICK, UNIT, Search, _best_batch, simulate  # noqa: E402
 from matengine.composites.simulator import Material  # noqa: E402
 from matengine.composites.stiffness import youngs_modulus  # noqa: E402
 
@@ -111,18 +112,19 @@ def report(name, track):
 
 
 def ours(job):
-    """Searches with the memory on one material, one after another, on a GPU or on one CPU core. Without `plan`: the memory alone."""
-    number, seeds, device, budget, plan = job
+    """Searches on one material, one after another, on a GPU or on one CPU core. kind: ours, the planner with memory; scratch, the planner without
+    memory; known, the memory without planner."""
+    number, seeds, device, budget, kind = job
     torch.set_num_threads(1)
-    experience, material, kind = Experience.load(device=device), random_material(number) if number else Material(), "ours" if plan else "known"
+    experience, material = Experience.load(device=device), random_material(number) if number else Material()
     lab = Core(material) if device == "cpu" else Lab(int(device[-1]), material)
     if device != "cpu":
         for test in (QUICK, MIDDLE, FULL):
             check(lab.tester(test), test, material)
     for s in seeds:
-        search = Recall(s, experience, material=material, device=device) if plan else Known(experience, material)
+        search = Recall(s, experience, material=material, device=device) if kind == "ours" else Search(s, material=material, device=device) if kind == "scratch" else Known(experience, material)
         name = f"{kind} {number} {s}"
-        save_tracks(lab.race({name: search}, lambda n, t: t.spent() >= budget or (not plan and t.count(FULL) == len(search.order)), report), FOLDER / f"{kind}_{number}_{s}.npz")
+        save_tracks(lab.race({name: search}, lambda n, t: t.spent() >= budget or (kind == "known" and t.count(FULL) == len(search.order)), report), FOLDER / f"{kind}_{number}_{s}.npz")
 
 
 def on_gpu(jobs):
@@ -133,8 +135,9 @@ def on_gpu(jobs):
 def load(kind, number):
     """(bits in the order they were tested, (stiffness, toughness), rows) of every run of `kind` on a material. A row after every batch: full
     simulations, all work in average full simulations, hypervolume in 1e15 N2/m4, seconds."""
-    if kind == "nmo" and not number:                                # the calibrated material: the runs of `composites.py`
-        return [(x, f, c) for (_, x, f, _), c in zip([r for r in saved() if r[0].startswith("nmo")], runs()["nmo"])]
+    if kind in ("nmo", "scratch") and not number:                   # the calibrated material: the runs of `composites.py`
+        name = "nmo" if kind == "nmo" else "ours"
+        return [(x, f, c) for (_, x, f, _), c in zip([r for r in saved() if r[0].startswith(name)], runs()[name])]
     out = []
     for path in [*FOLDER.glob(f"{kind}_{number}.npz"), *sorted(FOLDER.glob(f"{kind}_{number}_*.npz"))]:
         with np.load(path) as d:
@@ -186,17 +189,20 @@ def again(processes):
                                     x=np.packbits(np.array([np.frombuffer(b, np.uint8) for _, b in second]), axis=1))
 
 
-def compare(nmo, tracks):
-    """How the runs of one search do against NMO on the same material: first what NMO has at its end, then when the others have it."""
-    target = float(np.mean([level(c, min(c[-1, 1] for c in nmo)) for c in nmo]))
-    last = reach(nmo, target)
+def goal(base):
+    """What the runs of another search have at their end, and the work at which their mean has it."""
+    target = float(np.mean([level(c, min(c[-1, 1] for c in base)) for c in base]))
+    return target, reach(base, target)
+
+
+def compare(tracks, target, work):
+    """When the runs of the planner are as good as another search that needed `work`: share of that work for each run, and a description."""
     hits, mean = [next((r for r in c if r[2] >= target), None) for c in tracks], reach(tracks, target)
-    return [np.inf if h is None else h[1] / last for h in hits], {
-        "runs": len(tracks), "work until the mean of the runs is as good": None if mean is None else round(mean, 1),
-        "less work than NMO, %": None if mean is None else round(100 * (1 - mean / last), 2),
+    return [np.inf if h is None else h[1] / work for h in hits], {
+        "runs": len(tracks), "work until the mean of the runs is as good": None if mean is None else round(mean, 1), "less work, %": None if mean is None else round(100 * (1 - mean / work), 2),
         "work of each run": [None if h is None else round(h[1], 1) for h in hits], "full simulations of each run": [None if h is None else int(h[0]) for h in hits],
         "seconds of each run": [None if h is None else round(h[3]) for h in hits],
-        "hypervolume at 1 % of the work of NMO": round(float(np.mean([level(c, 0.01 * last) for c in tracks])), 3),
+        "hypervolume at 1 % of that work": round(float(np.mean([level(c, 0.01 * work) for c in tracks])), 3),
         "hypervolume at the end": round(float(np.mean([c[-1, 2] for c in tracks])), 3), "work at the end": round(min(c[-1, 1] for c in tracks), 1)}
 
 
@@ -204,26 +210,23 @@ def summary():
     """Work until each search has the hypervolume that NMO has at its end, against the work of NMO until its last improvement."""
     out, share, second = {}, {}, second_values()
     for number in NUMBERS:
-        nmo = curves("nmo", number)
-        target = float(np.mean([level(c, min(c[-1, 1] for c in nmo)) for c in nmo]))
-        last = reach(nmo, target)
-        seconds = float(np.mean([level(c, last, 3) for c in nmo]))
+        nmo, tracks, known, scratch = (curves(kind, number) for kind in ("nmo", "ours", "known", "scratch"))
+        target, work = goal(nmo)
+        seconds = float(np.mean([level(c, work, 3) for c in nmo]))
         row = out[f"material {number}" if number else "calibrated material"] = {"NMO": {
-            "runs": len(nmo), "hypervolume at the end": round(target, 3), "work until its last improvement": round(last, 1),
+            "runs": len(nmo), "hypervolume at the end": round(target, 3), "work until its last improvement": round(work, 1),
             "seconds until then": round(seconds) if np.isfinite(seconds) else None, "work until 99 % of its hypervolume": round(reach(nmo, 0.99 * target), 1),
-            "hypervolume at 1 % of its work": round(float(np.mean([level(c, 0.01 * last) for c in nmo])), 3)}}
-        for kind, name in (("ours", "planner with memory"), ("known", "memory without planner")):
-            if curves(kind, number):
-                share.setdefault(name, {})[number], row[name] = compare(nmo, curves(kind, number))
-        if second and curves("ours", number):                       # NMO at its end and the planner after every batch, by the second simulation
-            end = float(np.mean([t[-1, 2] for t in twice("nmo", number, second)]))
-            tracks = twice("ours", number, second)
-            hits, mean = [next((r[1] for r in c if r[2] >= end), None) for c in tracks], reach(tracks, end)
-            share.setdefault("planner with memory, second simulation", {})[number] = [np.inf if h is None else h / last for h in hits]
-            row["second simulation"] = {"hypervolume of NMO at the end": round(end, 3), "work until the mean of the runs is as good": None if mean is None else round(mean, 1),
-                                        "less work than NMO, %": None if mean is None else round(100 * (1 - mean / last), 2),
-                                        "work of each run": [None if h is None else round(h, 1) for h in hits],
-                                        "hypervolume at 1 % of the work of NMO": round(float(np.mean([level(c, 0.01 * last) for c in tracks])), 3)}
+            "hypervolume at 1 % of its work": round(float(np.mean([level(c, 0.01 * work) for c in nmo])), 3)}}
+        for name, c in (("planner with memory", tracks), ("memory without planner", known), ("planner without memory", scratch)):
+            if c:
+                share.setdefault(name, {})[number], row[name] = compare(c, target, work)
+        if tracks and second:                                       # both judged by the second simulation of their best designs
+            end = float(np.mean([c[-1, 2] for c in twice("nmo", number, second)]))
+            name = "planner with memory, second simulation"
+            share.setdefault(name, {})[number], row[name] = compare(twice("ours", number, second), end, work)
+            row["NMO"]["hypervolume at the end, second simulation"] = round(end, 3)
+        if tracks and not number:
+            row["planner with memory against NSGA-II after 20,000 simulations"] = compare(tracks, *goal(runs()["nsga2"]))[1]
     rng = np.random.default_rng(0)
     for name, parts in share.items():                               # median over runs, then over materials; resampled in both
         numbers = list(parts)
@@ -239,20 +242,20 @@ def summary():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("task", choices=["nmo", "ours", "known", "again", "summary"])
+    ap.add_argument("task", choices=["nmo", "ours", "known", "scratch", "again", "summary"])
     ap.add_argument("--materials", type=int, nargs="+", help="default: 101 to 104, and for ours also 0, the calibrated material")
-    ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2, 3, 4], help="for ours")
+    ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2, 3, 4], help="for ours and scratch")
     ap.add_argument("--budget", type=float, help="full simulations per run of nmo (default 5000), or work per run of ours in average full simulations (default 25)")
     ap.add_argument("--hours", type=float, default=3.3, help="nmo stops and saves after this time")
-    ap.add_argument("--device", choices=["cpu", "cuda"], default="cpu", help="for ours and known; nmo always needs a GPU")
+    ap.add_argument("--device", choices=["cpu", "cuda"], default="cpu", help="for ours, known and scratch; nmo always needs a GPU")
     ap.add_argument("--processes", type=int, default=os.cpu_count(), help="searches side by side on the CPU")
     ap.add_argument("--gpus", type=int, default=2)
     a = ap.parse_args()
     FOLDER.mkdir(parents=True, exist_ok=True)
     if a.task in ("summary", "again"):
         return summary() if a.task == "summary" else again(a.processes)
-    context, budget = get_context("spawn"), a.budget or {"nmo": 5000, "ours": 25, "known": np.inf}[a.task]
-    materials, seeds = a.materials or NUMBERS[:4 if a.task == "nmo" else 5], a.seeds if a.task == "ours" else [0]
+    context, budget = get_context("spawn"), a.budget or {"nmo": 5000, "known": np.inf}.get(a.task, 25)
+    materials, seeds = a.materials or NUMBERS[:4 if a.task in ("nmo", "scratch") else 5], [0] if a.task == "known" else a.seeds
     if a.task == "nmo":
         jobs = [context.Process(target=nmo, args=(m, i % a.gpus, budget, a.hours)) for i, m in enumerate(materials)]
         for j in jobs:
@@ -262,11 +265,11 @@ def main():
         sys.exit(any(j.exitcode for j in jobs))
     if a.device == "cuda":                                          # one search at a time on each GPU, so that its elapsed time means something
         with context.Pool(a.gpus) as pool:
-            for r in [pool.apply_async(on_gpu, ([(m, seeds, f"cuda:{g}", budget, a.task == "ours") for m in materials[g::a.gpus]],)) for g in range(a.gpus)]:
+            for r in [pool.apply_async(on_gpu, ([(m, seeds, f"cuda:{g}", budget, a.task) for m in materials[g::a.gpus]],)) for g in range(a.gpus)]:
                 r.get()
     else:
         with context.Pool(a.processes) as pool:
-            pool.map(ours, [(m, [s], "cpu", budget, a.task == "ours") for s in seeds for m in materials], chunksize=1)
+            pool.map(ours, [(m, [s], "cpu", budget, a.task) for s in seeds for m in materials], chunksize=1)
 
 
 if __name__ == "__main__":

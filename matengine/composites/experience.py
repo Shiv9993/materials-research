@@ -74,12 +74,12 @@ class Experience:
 
 
 class Recall(Search):
-    """A search that starts from an `Experience`. recall: sizes of the first batches of quick tests, all of known designs. Later a third of every
-    batch are known designs, chosen by what all tests so far say about the new material, and the rest are new variants of the best ones."""
+    """A search that starts from an `Experience`. recall: sizes of the first batches of quick tests, all of known designs. known: their share of
+    every later batch. They are chosen by what all tests so far say about the new material. The others are new variants of the best designs."""
 
-    def __init__(self, seed, experience, recall=(25, 10), counts=(25, 5, 1), **k):
+    def __init__(self, seed, experience, recall=(25, 10), known=1 / 3, counts=(25, 5, 1), **k):
         super().__init__(seed, counts=counts, warmup=sum(recall), **k)
-        self.past, self.recall = experience, recall
+        self.past, self.recall, self.known = experience, recall, known
         self.place = {b.tobytes(): i for i, b in enumerate(experience.designs)}
         self.past_e = self.estimate(expand(experience.designs))
         self.usual = Model.of_ratio(keep=4, device=self.device)
@@ -145,7 +145,7 @@ class Recall(Search):
             yield self._known(n)
 
     def _screen(self, n):
-        known = self._known(n // 3)
+        known = self._known(int(self.known * n))
         self.seen.update(b.tobytes() for b in known)
         return np.concatenate([known, super()._screen(n - len(known))])
 
