@@ -4,9 +4,11 @@ Speed classes
     S   by itself: lit at one point, a front runs through the pressed powder in seconds
     P   the same, but only after preheating
     F   needs a furnace: minutes to days
-The line between seconds (S, P) and furnace (F) is tested on published reactions; `sure` marks answers that stay the
-same when the heat of the reaction moves by two standard errors and the limits by 7 %. The line between S and P comes
-from the simulation in pellet.py and is only an estimate.
+The line between seconds (S, P) and furnace (F) is tested on published reactions. All 184 published fast reactions start
+from an element or swap the metals of a salt, so nothing else is called fast. `sure` marks answers that stay the same when
+the heat of the reaction moves by two standard errors and the limits by 7 %; a mixture with a fuel is surely slow only if
+it hardly heats up even when preheated. The line between S and P comes from the simulation in pellet.py and is only an
+estimate.
 """
 import itertools
 import re
@@ -21,6 +23,7 @@ HOT = 1800.                                                         # K, a mixtu
 MELTS = 1.1                                                         # so does one that melts its first element or halide with this margin (Su)
 PREHEAT = 1000.                                                     # K, highest preheating considered
 VIOLENT = 2800.                                                     # K, metal powders that get this hot with an oxide or oxygen are not suggested
+RISE = 300.                                                         # K, a preheated mixture has to get this much hotter by itself
 GAS_IN = 100.                                                       # bar, highest pressure of a gas that takes part
 CLOSE = 5.                                                          # kJ per mol of atoms, energies cannot tell such small differences
 CHARGE = {e: int(n) for n, v in {
@@ -99,6 +102,8 @@ class Finder:
         col = t.column
         halide = (t.comp[:, [col[e] for e in HALOGENS]] > 0).any(1)
         self.wets = (t.simple | halide) & ~t.gas
+        self.salt = [col[e] for e in HALOGENS]
+        self.nonmetal = [col[e] for e in "H B C N O P S As Se Te".split() + HALOGENS]
         self.stock = [i for i, n in self.used.items() if n >= 4 and not t.simple[i] and problem(self.comp(i), True) is None
                       and (t.gas[i] or t.num["Tm"][i] > 320) and i not in (t.find("CO"), t.find("CO2")) and not self.watery(i)]
         pair = np.flatnonzero(halide & t.measured & ((t.comp > 0).sum(1) == 2) & (t.num["Tm"] > 320))
@@ -199,6 +204,18 @@ class Finder:
         return "H" in c and "O" in c and "N" not in c and c["H"] > 3.1 * sum(v for e, v in c.items() if e not in "HO")
 
     # ---- the speed rule --------------------------------------------------------------------------------------------------
+    def swaps(self, rows, amount):
+        """Does a halogen of the starting materials end up with a metal that it was not bound to before?"""
+        c, out = self.table.comp, np.zeros(len(rows), bool)
+        u, at = np.unique(rows, return_inverse=True)
+        for n in np.flatnonzero((c[u][:, self.salt] > 0).any(1)[at].reshape(rows.shape).any(1)):
+            left, right = rows[n][amount[n] < 0], rows[n][amount[n] > 0]
+            for h in self.salt:
+                had = (c[left[c[left, h] > 0]] > 0).any(0)
+                had[self.salt] = False
+                out[n] |= had.any() and any(c[p, h] > 0 and not (had & (c[p] > 0)).any() for p in right)
+        return out
+
     def judge(self, rows, amount):
         """Many reactions at once. rows: materials (n x k), amount: below zero for starting materials, above for products, 0 for unused.
 
@@ -231,9 +248,14 @@ class Finder:
         def fast(heat, f):
             ok = lambda x: (x >= HOT * f) | (wets & (x >= MELTS * melt * f))
             x, y = own(heat), own(heat + warm)
-            return ok(x) & (x > 600), ok(x) & (x > 600) | ok(y) & (y - start >= 300 * f), x
-        by, quick, x = fast(heat, 1.)
-        sure = np.all([fast(heat + s * 2 * error, 1 - s * .07)[1] == quick for s in (-1, 1)], 0)
+            return ok(x) & (x > 600), ok(x) & (x > 600) | ok(y) & (y - start >= RISE * f), x, y - start
+        left = amount < 0
+        proven = (left & t.simple[rows] & ~t.gas[rows]).any(1) | self.swaps(rows, amount)
+        can = proven | (left & ~t.gas[rows] & ~(t.comp[u][:, self.nonmetal] > 0).any(1)[at]).any(1)      # or an alloy
+        by, quick, x, _ = fast(heat, 1.)
+        less, more = fast(heat - 2 * error, 1.07), fast(heat + 2 * error, .93)
+        sure = (less[1] == quick) & (more[1] == quick) & np.where(quick, proven, ~can | (more[3] < .93 * RISE))
+        by, quick = by & can, quick & can
         alone = by & lives(T0, x, SWITCH * np.minimum(melt, HOT))
         return x, np.where(alone, 0, np.where(quick, 1, 2)), sure
 
