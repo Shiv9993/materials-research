@@ -5,11 +5,15 @@
     python -m matengine route contacts.csv --prove                       shortest probe path through measured points
     python -m matengine composite --stiffness 0.8                        toughest known composite with at least this stiffness (GPa)
     python -m matengine design material.json                             stiff and tough composites of your own two materials
+    python -m matengine react TiB2                                       ways to make a material, reactions that run in seconds first
+    python -m matengine react from Ti Si C                               what these starting materials can turn into
 """
 import argparse
 import csv
+import json
 import os
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -169,6 +173,54 @@ def design(a):
     show(patterns, *f[best].T)
 
 
+def react(a):
+    from .reactions import Finder
+    words = a.what[1:] if a.what[0].lower() in ("make", "from") else a.what
+    text, clock, violent = " ".join(a.what), time.perf_counter(), 0
+    finder = Finder()
+    if any(arrow in text for arrow in ("->", "→", "=")):
+        routes = [finder.equation(text)]
+    elif a.what[0].lower() == "from" or len(words) > 1:
+        routes = finder.start([w.strip("+,") for w in words if w.strip("+,")], a.n)
+    elif words:
+        routes, violent = finder.make(words[0], a.n)
+    else:
+        raise ValueError("name a material, for example TiB2, or starting materials, for example: from Ti B")
+    found = [finder.describe(r) for r in routes]
+    if a.json:
+        print(json.dumps(found, ensure_ascii=False, indent=1))
+        return
+    print(f"{len(found)} reactions, answered in {time.perf_counter() - clock:.1f} s" + (f"; {violent} left out because they would be violent" if violent else ""), file=sys.stderr)
+    for i, d in enumerate(found, 1):
+        sure, celsius = "sure" if d["sure"] else "not sure", d["own temperature (K)"] - 273
+        print(f"\n{i}. {d['reaction']}")
+        if "furnace" not in d:
+            v = d["front (mm/s)"]
+            print(f"   {d['speed'].upper()} ({sure})" + (f", heat it to about {d['preheat to (K)'] - 273} °C first" if "preheat to (K)" in d else "")
+                  + f". Gets about {celsius} °C hot; the front runs about {v[0]:g} mm/s ({v[1]:g} to {v[2]:g})")
+            if "simulation" in d:
+                b = d["simulation"]
+                print("   Simulated pellet, 3 cm long: " + (f"done in {b['seconds for 3 cm']} s" if b["burns through"] else "the front dies out; preheat more or press a thicker pellet"))
+            if "product survives up to (K)" in d:
+                share = d["mix in ready-made product (%)"]
+                print(f"   The product falls apart above {d['product survives up to (K)'] - 273} °C: " + (f"mix in {share} % ready-made product or salt to keep it cooler" if share else "it needs high gas pressure"))
+        else:
+            f = d["furnace"]
+            print(f"   {d['speed'].upper()} ({sure}). Usual: {f['celsius']} °C for {f['hours']:g} h ({f['from']})")
+            for q in d.get("published", []):
+                print(f"   Published: {q['from']}, {q['celsius']} °C" + (f" for {q['hours']:g} h" if q["hours"] else "") + f", https://doi.org/{q['doi']}")
+            print(f"   With a flash heater perhaps {d['flash heating']['seconds']:g} s at {d['flash heating']['celsius']} °C (rough guess)")
+        if "mix (% by weight)" in d:
+            print("   Mix by weight: " + ", ".join(f"{k} {v:g} %" for k, v in d["mix (% by weight)"].items()))
+        for key, title in (("may give instead", "Competing products"), ("new composition, treated as a mixture of", "New composition, treated as a mixture of")):
+            if key in d:
+                print(f"   {title}: {', '.join(d[key])}")
+        if d["papers on fast synthesis"]:
+            print("   Papers on fast synthesis of the product: " + ", ".join(q.replace("openalex ", "https://openalex.org/") if "openalex" in q else f"https://doi.org/{q}" for q in d["papers on fast synthesis"]))
+        for note in d["care"]:
+            print(f"   ! {note}")
+
+
 def train(a):
     from .synthesis import RecipeModel, Recipes, Structures
     recipes, structures = Recipes.load(), Structures.load()
@@ -213,6 +265,11 @@ def main():
     d.add_argument("--processes", type=int, default=os.cpu_count(), help="simulations side by side")
     d.add_argument("--seed", type=int, default=0)
     d.set_defaults(run=design)
+    q = sub.add_parser("react", help="find reactions that make a material, or that start from given ones, fastest first")
+    q.add_argument("what", nargs="+", help='a material (TiB2), starting materials (from Ti Si C), or a reaction ("Ti + 2 B -> TiB2")')
+    q.add_argument("-n", type=int, default=5, help="number of reactions")
+    q.add_argument("--json", action="store_true", help="print everything as JSON")
+    q.set_defaults(run=react)
     t = sub.add_parser("train", help="fit the recipe model on every published recipe (a few minutes on a laptop)")
     t.add_argument("--output", default=MODELS / "recipes_all.npz")
     t.set_defaults(run=train)
