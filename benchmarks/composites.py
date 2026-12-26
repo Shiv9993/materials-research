@@ -24,7 +24,7 @@ from matengine.composites.designs import expand, random_designs  # noqa: E402
 from matengine.composites.evolution import Archive, best_first, hypervolume, offspring, rank_and_crowding  # noqa: E402
 from matengine.composites.planner import FULL  # noqa: E402
 from matengine.composites.simulator import Material, tensile_test  # noqa: E402
-from matengine.composites.stiffness import fast_modulus, youngs_modulus  # noqa: E402
+from matengine.composites.stiffness import youngs_modulus  # noqa: E402
 
 M = Material()
 UNIT = 1.4727e9                                                     # element-steps of an average full simulation in the two NSGA-II runs
@@ -254,7 +254,7 @@ def ours(seeds, part, device, budget, hours, alone=False):
             save()
 
     for group in [[s] for s in seeds] if alone else [seeds]:
-        searches = {f"ours {s}": Search(s, stiffness=lambda p: youngs_modulus(p, M, device=gpu), estimate=lambda p: fast_modulus(p, M, gpu), device=gpu) for s in group}
+        searches = {f"ours {s}": Search(s, device=gpu) for s in group}
         lab.race(searches, lambda n, t: tracks.setdefault(n, t) is None or t.spent() >= budget or time.time() - begin > hours * 3600, report)
     save()
 

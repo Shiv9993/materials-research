@@ -86,6 +86,18 @@ def test_growth_equals_the_change_in_hypervolume():
         assert growth(new[:, 0], new[:, 1], front) == pytest.approx(direct, abs=1e-12)
 
 
+def test_batches_are_chosen_greedily():
+    from matengine.composites.planner import _best_batch
+    rng = np.random.default_rng(9)
+    for size in (0, 5):
+        e, t, front = rng.random(15) + 0.2, rng.random((6, 15)) + 0.2, rng.random((size, 2)) + 0.1
+        chosen = []
+        for _ in range(7):
+            area = [np.mean([evolution.hypervolume(np.r_[front, np.c_[e, row][chosen + [i]]]) for row in t]) if i not in chosen else 0 for i in range(15)]
+            chosen.append(int(np.argmax(area)))
+        assert _best_batch(e, np.log(t), front, 7) == chosen
+
+
 @pytest.mark.parametrize("kind", ["of_ratio", "of_toughness"])
 def test_model_matches_a_textbook_gaussian_process(kind):
     from matengine.composites import planner

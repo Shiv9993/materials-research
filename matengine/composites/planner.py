@@ -14,11 +14,13 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 import torch
+from numba import njit
 from scipy.stats import norm, qmc
 
 from .designs import CORNER, K, N, ORBIT, SIZE, expand, fraction, random_designs, valid
 from .evolution import best_first, offspring
 from .simulator import Material, specimen, tensile_test
+from .stiffness import fast_modulus, youngs_modulus
 
 
 @dataclass(frozen=True)
@@ -103,9 +105,13 @@ class Model:
         evidence = -lower.diagonal(dim1=1, dim2=2).log().sum(1) - 0.5 * total.log() - 0.5 * (z ** 2).sum(1)
         return lower, one, z, offset, total, evidence
 
-    def fit(self, x, numbers, y):
+    def fit(self, x, numbers, y, again=False):
+        """`again`: keep the hyperparameters of the last fit."""
         self.center, self.spread = numbers.mean(0), np.maximum(numbers.std(0), 0.05)
         self.data = self._inputs(x, numbers)
+        if again:
+            self.solved = self._solve(self.data, y, self.best)[:-1]
+            return self
         some = self.rng.permutation(len(y))[:self.subset]
         part = [d[torch.as_tensor(some, device=self.device)] for d in self.data]
         evidence = torch.cat([self._solve(part, y[some], s)[-1] for s in np.array_split(self.setting, -(-len(self.setting) // 32))]).cpu().numpy()
@@ -195,15 +201,17 @@ class Search:
     redrawn: share of the variants in which a whole rectangle changes. Small changes alone get stuck.
     unscreened: share of every batch that is tested whatever the model says, because it underrates what it has not seen.
     memory: the model learns from at most this many designs, the best ones and the latest ones (which include its mistakes).
+    material: constants of the two materials and their interface. stiffness, estimate: functions that replace the solvers of `stiffness.py`.
     """
 
     def __init__(self, seed=0, tests=(QUICK, MIDDLE, FULL), counts=(400, 20, 2), first=50, warmup=800, batch=(25, 200), variants=500, depth=6, parents=100,
-                 redrawn=0.6, unscreened=0.3, memory=1500, stiffness=None, estimate=None, device="cpu"):
+                 redrawn=0.6, unscreened=0.3, memory=1500, material=Material(), stiffness=None, estimate=None, device="cpu"):
         if stiffness is None:
-            from .stiffness import youngs_modulus as stiffness, fast_modulus as estimate
-        self.tests, self.counts, self.first, self.warmup, self.batch = tests, counts, first, warmup, batch
+            stiffness, estimate = lambda p: youngs_modulus(p, material, device=device), lambda p: fast_modulus(p, material, device)
+        self.tests, self.counts, self.first, self.warmup, self.batch, self.ahead = tests, counts, first, warmup, batch, [0] * len(tests)
         self.variants, self.depth, self.parents, self.redrawn, self.unscreened, self.memory = variants, depth, parents, redrawn, unscreened, memory
-        self.device, self.seed, self.rng, self.modulus, self.estimate = device, seed, np.random.default_rng([seed, 11]), stiffness, estimate or stiffness
+        self.device, self.seed, self.rng, self.material = device, seed, np.random.default_rng([seed, 11]), material
+        self.modulus, self.estimate = stiffness, estimate or stiffness
         self.x, self.e = np.empty((0, K), np.uint8), np.empty(0)    # tested designs and their stiffness
         self.t = np.empty((0, len(tests)))                          # log toughness in every test, NaN if not done
         self.seen, self.order = set(), []
@@ -268,11 +276,16 @@ class Search:
         if level == len(self.tests) - 1:
             self.order += list(rows)
         if level:
-            done = ~np.isnan(self.t[:, level])
-            x, e, before = self.x[done], self.e[done], self.t[done, level - 1]
-            self.ratio[level] = None
-            self.ratio[level] = Model.of_ratio(seed=self.seed + level, device=self.device).fit(x, self._numbers(x, e, before), self.t[done, level] - self._step(level, x, e, before)[0])
-            self.belief = np.empty(0)
+            self._compare(level)
+
+    def _compare(self, level):
+        """Learn how the results of test `level` differ from what is expected of them, given the test before."""
+        done = ~np.isnan(self.t[:, level])
+        x, e, before = self.x[done], self.e[done], self.t[done, level - 1]
+        self.ratio[level] = None
+        rest = self.t[done, level] - self._step(level, x, e, before)[0]
+        self.ratio[level] = Model.of_ratio(seed=self.seed + level, device=self.device).fit(x, self._numbers(x, e, before), rest)
+        self.belief = np.empty(0)
 
     def _start(self):
         """The first quick tests."""
@@ -287,8 +300,9 @@ class Search:
                 n = int(np.clip(len(self.x) // 8, *self.batch))
                 yield self._ask(0, self._add(self._screen(min(n, goal - len(self.x)))))
             for level in range(1, len(self.tests)):
-                due = self.counts[level] * len(self.x) // self.counts[0] - (~np.isnan(self.t[:, level])).sum()
-                yield self._ask(level, self._choose(level, due))
+                due = self.ahead[level] + self.counts[level] * len(self.x) // self.counts[0] - (~np.isnan(self.t[:, level])).sum()
+                if due > 0:
+                    yield self._ask(level, self._choose(level, due))
             goal = len(self.x) + self.counts[0]
 
     def _variants(self, P, F, n, seen):
@@ -309,10 +323,6 @@ class Search:
             rows = np.union1d(best_first(known)[:self.memory * 2 // 3], rows[-self.memory // 3:])
         return self.x[rows], self.e[rows], self.t[rows, 0], known[rows], known[rows]
 
-    def _candidates(self, front):
-        """Untested designs that need no breeding: bits, stiffness, expected full result, expected growth."""
-        return np.empty((0, K), np.uint8), np.empty(0), np.empty(0), np.empty(0)
-
     def _screen(self, n):
         """n variants of the best designs: a few at random, the others chosen from many by their predicted toughness."""
         (X, E, y, known, front), seen = self._lessons(np.c_[self.e, np.exp(self._believed())]), set(self.seen)
@@ -323,7 +333,7 @@ class Search:
         trend = np.c_[np.ones(len(y)), numbers, numbers ** 2]
         rest = y - trend @ np.linalg.lstsq(trend, y, rcond=None)[0]
         model = Model.of_toughness(seed=self.seed, device=self.device).fit(X, numbers, y - rest + rest.clip(-0.8))      # hopeless designs must not dominate the fit
-        x, e, mean, gain = self._candidates(front)
+        x, e, mean, gain = np.empty((0, K), np.uint8), np.empty(0), np.empty(0), np.empty(0)
         for _ in range(self.depth):                                 # breed the best designs, tested or not
             f = np.r_[known, np.c_[e, np.exp(mean)]]
             best = best_first(f)[:self.parents]
@@ -350,32 +360,78 @@ class Search:
         return rows[_best_batch(e, self._draw(level, x, e, before, value, sd) + mean - value, front, n)]
 
 
-def _best_batch(e, log_toughness, front, n):
-    """Greedy choice of n designs that together make the front grow most, averaged over joint samples (rows of `log_toughness`)."""
-    value, chosen = np.exp(log_toughness), []
-    fronts = [_pareto(front)] * len(value)
-    gains = np.array([growth(e, v, f) for v, f in zip(value, fronts)])
-    for _ in range(min(n, len(e))):
-        total = gains.mean(0)
-        total[chosen] = -np.inf
-        i = int(np.argmax(total))
-        chosen.append(i)
-        for s in np.flatnonzero(gains[:, i] > 0):
-            fronts[s] = _pareto(np.r_[fronts[s], [[e[i], value[s, i]]]])
-            gains[s] = growth(e, value[s], fronts[s])
+@njit(cache=True)
+def _gain(e, t, E, T, k):
+    """Hypervolume the point (e, t) adds to the first k points of a front E, T with falling stiffness and rising toughness."""
+    out, right, height = 0.0, np.inf, 0.0
+    for j in range(k + 1):
+        if t <= height:
+            break
+        left = E[j] if j < k else 0.0
+        out += max(min(e, right) - left, 0.0) * (t - height)
+        if j < k:
+            right, height = E[j], T[j]
+    return out
+
+
+@njit(cache=True)
+def _insert(e, t, E, T, k):
+    """Puts the point into the front, drops what it beats and returns the new number of points."""
+    i = 0
+    while i < k and E[i] > e:
+        i += 1
+    if (i and T[i - 1] >= t) or (i < k and E[i] == e and T[i] >= t):
+        return k
+    j = i
+    while j < k and T[j] <= t:
+        j += 1
+    E[i + 1:i + 1 + k - j], T[i + 1:i + 1 + k - j] = E[j:k].copy(), T[j:k].copy()
+    E[i], T[i] = e, t
+    return i + 1 + k - j
+
+
+@njit(cache=True)
+def _greedy(e, toughness, front, n):
+    S, m = toughness.shape
+    E, T, k = np.empty((S, len(front) + n + 1)), np.empty((S, len(front) + n + 1)), np.zeros(S, np.int64)
+    gains, free, chosen = np.empty((S, m)), np.ones(m, np.bool_), np.empty(n, np.int64)
+    for s in range(S):
+        for i in range(len(front)):
+            k[s] = _insert(front[i, 0], front[i, 1], E[s], T[s], k[s])
+        for i in range(m):
+            gains[s, i] = _gain(e[i], toughness[s, i], E[s], T[s], k[s])
+    for j in range(n):
+        total = np.zeros(m)
+        for s in range(S):
+            total += gains[s]
+        chosen[j] = c = np.argmax(np.where(free, total, -np.inf))
+        free[c] = False
+        for s in range(S):
+            if gains[s, c] > 0:
+                k[s] = _insert(e[c], toughness[s, c], E[s], T[s], k[s])
+                for i in range(m):
+                    gains[s, i] = _gain(e[i], toughness[s, i], E[s], T[s], k[s])
     return chosen
 
 
-def _simulate(job):
-    test, bits = job
-    return tensile_test(test.build(expand(bits)), test.material(), every=test.every)[0]
+def _best_batch(e, log_toughness, front, n):
+    """Greedy choice of n designs that together make the front grow most, averaged over joint samples (rows of `log_toughness`)."""
+    return list(_greedy(np.asarray(e, float), np.exp(log_toughness), np.asarray(front, float).reshape(-1, 2), min(n, len(e))))
+
+
+def simulate(job):
+    """(test, bits, material) -> toughness in J/m3 and the work in element-steps."""
+    test, bits, material = job
+    build = test.build(expand(bits))
+    r = tensile_test(build, test.material(material), every=test.every)
+    return r[0], r[4] * build.size
 
 
 def run(search, full_tests, workers=None, report=None):
     """Drive a search on CPU cores until it has done `full_tests` full tests. Returns its results."""
     with ProcessPoolExecutor(workers) as pool:
         for test, designs in search:
-            search.tell(np.array(list(pool.map(_simulate, [(test, b) for b in designs]))))
+            search.tell(np.array([t for t, _ in pool.map(simulate, [(test, b, search.material) for b in designs])]))
             if report:
                 report(test, search)
             if len(search.order) >= full_tests:
