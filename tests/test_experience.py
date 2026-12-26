@@ -4,7 +4,8 @@ import pytest
 
 from matengine.composites import designs, evolution
 from matengine.composites.experience import FILE, Experience, Recall
-from matengine.composites.planner import FULL, MIDDLE, QUICK, Search
+from matengine.composites.materials import random_material
+from matengine.composites.planner import FULL, MIDDLE, QUICK, Search, simulate
 
 LEVELS = (QUICK, MIDDLE, FULL)
 
@@ -98,3 +99,13 @@ def test_memory_file():
         materials, first = f["materials"], (f["source"] == 0).sum()
     assert len(materials) == m and materials.max() < 101 and not {0, 21, 22, 23, 24, 41, 42, 43, 44} & set(materials.tolist())  # kept apart for tests
     assert Experience.load(without=[materials[0]]).basis.shape == (n - first, m - 1)
+
+
+@pytest.mark.skipif(not FILE.exists(), reason="no memory file")
+def test_memory_holds_what_the_simulator_says():
+    rng = np.random.default_rng(0)
+    with np.load(FILE) as f:
+        x, quick, materials = np.unpackbits(f["designs"], axis=1)[:, :designs.K], f["quick"], f["materials"]
+    some = [(rng.integers(len(x)), rng.integers(len(materials))) for _ in range(20)]
+    again = [np.log(simulate((QUICK, x[i], random_material(int(materials[k]))))[0]) for i, k in some]
+    assert np.median(np.abs(np.array(again) - [quick[i, k] for i, k in some])) < 0.005

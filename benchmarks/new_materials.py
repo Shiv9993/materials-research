@@ -1,15 +1,17 @@
 """Stiff and tough composites from other materials: does a planner that remembers earlier searches need less work than MIT's NMO?
 
     python benchmarks/new_materials.py nmo --materials 101 102 103 104          # MIT's NMO from scratch on materials nobody tuned on (needs a GPU)
-    python benchmarks/new_materials.py ours --device cuda                       # the planner with memory, one search at a time on each GPU
-    python benchmarks/new_materials.py known --device cuda                      # full tests of the designs that were best on average on earlier materials
+    python benchmarks/new_materials.py ours --budget 20                         # the planner with memory, on CPU cores: the main result
+    python benchmarks/new_materials.py ours --budget 20 --device cuda           # the same on a GPU, one search at a time, for the elapsed time
+    python benchmarks/new_materials.py known                                    # full tests of the designs that were best on average on earlier materials
     python benchmarks/new_materials.py scratch --seeds 0 --budget 150           # the planner without memory
     python benchmarks/new_materials.py again                                    # simulates the best designs of all runs a second time, on the CPU
     python benchmarks/new_materials.py summary                                  # work of each until it has what NMO has at its end
 
 A material is a set of constants drawn inside the ranges published by Li et al. (`matengine/composites/materials.py`). Numbers from 101
 upwards are for the comparison only; development uses smaller ones. 0 is the calibrated material, on which the planner never learned either.
-Without a GPU, `ours` and `known` run on CPU cores: the same work, but the seconds mean nothing.
+On CPU cores several searches run side by side, so only their work counts, not their seconds. The stored searches on a GPU (`timed_*.npz`) hold
+what was logged after every full test, without the designs.
 """
 import argparse
 import json
@@ -17,6 +19,7 @@ import os
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
 from multiprocessing import get_context
 from pathlib import Path
 
@@ -126,7 +129,8 @@ def ours(job):
     for s in seeds:
         search = Recall(s, experience, material=material, device=device) if kind == "ours" else Search(s, material=material, device=device) if kind == "scratch" else Known(experience, material)
         name = f"{kind} {number} {s}"
-        save_tracks(lab.race({name: search}, lambda n, t: t.spent() >= budget or (kind == "known" and t.count(FULL) == len(search.order)), report), FOLDER / f"{kind}_{number}_{s}.npz")
+        file = f"{'timed' if kind == 'ours' and device != 'cpu' else kind}_{number}_{s}.npz"
+        save_tracks(lab.race({name: search}, lambda n, t: t.spent() >= budget or (kind == "known" and t.count(FULL) == len(search.order)), report), FOLDER / file)
 
 
 def one_after_another(jobs):
@@ -177,13 +181,19 @@ def twice(kind, number, second):
 
 
 def again(processes):
-    """Simulates the best designs of all runs once more, with the reference simulator on the CPU. A search picks designs whose simulation went
-    well, so some of them owe their place to luck. The second value shows how much."""
-    second = second_values()
-    todo = {(m, x[i].tobytes()): x[i] for m in NUMBERS for kind in ("nmo", "ours") for x, _, _, steps in fronts(kind, m) for best in steps for i in best}
-    todo = [(k, b) for k, b in todo.items() if k not in second]
+    """Simulates the best designs of all runs once more. A search picks designs whose simulation went well, so some of them owe their place to
+    luck. The second value shows how much. NMO ran on a GPU, so the reference simulator on the CPU is the second opinion. The planner's own runs
+    already used it; for their designs Young's moduli are one part in a million higher. That is as good as a GPU at sending a crack another way
+    where chance decides, and changes nothing else."""
+    second, todo = second_values(), {}
+    for m in NUMBERS:
+        material = random_material(m) if m else Material()
+        nudged = replace(material, modulus=tuple(v * (1 + 1e-6) for v in material.modulus))
+        for kind, other in (("nmo", material), ("ours", nudged)):
+            for x, _, _, steps in fronts(kind, m):
+                todo |= {(m, x[i].tobytes()): (FULL, x[i], other) for best in steps for i in best if (m, x[i].tobytes()) not in second}
     with ProcessPoolExecutor(processes, get_context("spawn")) as pool:
-        for n, ((k, _), (t, _)) in enumerate(zip(todo, pool.map(simulate, [(FULL, b, random_material(m) if m else Material()) for (m, _), b in todo])), 1):
+        for n, (k, (t, _)) in enumerate(zip(todo, pool.map(simulate, todo.values())), 1):
             second[k] = t
             if n % 20 == 0 or n == len(todo):
                 say(f"{n} of {len(todo)} designs simulated again")
@@ -208,20 +218,46 @@ def compare(tracks, target, work):
         "hypervolume at the end": round(float(np.mean([c[-1, 2] for c in tracks])), 3), "work at the end": round(min(c[-1, 1] for c in tracks), 1)}
 
 
+def density(kind, number, work=np.inf):
+    """How many designs are on the front of each run after some work, and how many of NMO's final designs one of them beats in both properties."""
+    theirs, sizes, beaten = [f[rank_and_crowding(f)[0] == 0] for _, f, _ in load("nmo", number)], [], []
+    for _, f, rows in load(kind, number):
+        f = f[:int(max(rows[rows[:, 1] <= work, 0], default=0))]
+        front = f[rank_and_crowding(f)[0] == 0] if len(f) else f
+        sizes.append(len(front))
+        beaten += [np.mean([(front >= p).all(1).any() for p in t]) for t in theirs]
+    return {"designs on the front": sizes, "designs of NMO beaten in both properties, %": round(100 * float(np.mean(beaten)))}
+
+
 def summary():
     """Work until each search has the hypervolume that NMO has at its end, against the work of NMO until its last improvement."""
-    out, share, second = {}, {}, second_values()
+    out, share, clock, ahead, second = {}, {}, {}, [], second_values()
     for number in NUMBERS:
-        nmo, tracks, known, scratch = (curves(kind, number) for kind in ("nmo", "ours", "known", "scratch"))
+        nmo, tracks, timed, known, scratch = (curves(kind, number) for kind in ("nmo", "ours", "timed", "known", "scratch"))
         target, work = goal(nmo)
         seconds = float(np.mean([level(c, work, 3) for c in nmo]))
         row = out[f"material {number}" if number else "calibrated material"] = {"NMO": {
             "runs": len(nmo), "hypervolume at the end": round(target, 3), "work until its last improvement": round(work, 1),
             "seconds until then": round(seconds) if np.isfinite(seconds) else None, "work until 99 % of its hypervolume": round(reach(nmo, 0.99 * target), 1),
             "hypervolume at 1 % of its work": round(float(np.mean([level(c, 0.01 * work) for c in nmo])), 3)}}
-        for name, c in (("planner with memory", tracks), ("memory without planner", known), ("planner without memory", scratch)):
+        for name, c in (("planner with memory", tracks), ("planner with memory, on a GPU", timed), ("memory without planner", known), ("planner without memory", scratch)):
             if c:
                 share.setdefault(name, {})[number], row[name] = compare(c, target, work)
+        row["NMO"]["designs on its front"] = [len(steps[-1]) for _, _, _, steps in fronts("nmo", number)]
+        if number:
+            with np.load(FOLDER / f"nmo_{number}.npz") as d:
+                row["NMO"]["share of its time that goes into its networks, %"] = round(100 * float(np.divide(*d[f"nmo {number} curve"][-1, [5, 4]])))
+        if tracks:
+            row["planner with memory"]["after 1 % of NMO's work"], row["planner with memory"]["at the end"] = density("ours", number, 0.01 * work), density("ours", number)
+        if scratch and row["planner without memory"]["work until the mean of the runs is as good"]:
+            row["planner without memory"]["when as good"] = density("scratch", number, row["planner without memory"]["work until the mean of the runs is as good"])
+        if tracks and known:
+            ahead.append(row["planner with memory"]["hypervolume at the end"] / row["memory without planner"]["hypervolume at the end"])
+        if timed and np.isfinite(seconds):                          # elapsed time, both alone on a T4 GPU
+            hits = [next((r[3] for r in c if r[2] >= target), np.inf) for c in timed]
+            clock[number] = [h / seconds for h in hits]
+            middle = np.median(clock[number])
+            row["planner with memory, on a GPU"]["less time than NMO, median run, %"] = round(100 * (1 - middle), 2) if np.isfinite(middle) else None
         if tracks and second:                                       # both judged by the second simulation of their best designs
             end = float(np.mean([c[-1, 2] for c in twice("nmo", number, second)]))
             name = "planner with memory, second simulation"
@@ -238,6 +274,12 @@ def summary():
         out[f"all materials, {name}"] = {
             "less work than NMO in the median run of the median material, %": middle, "95 % interval": interval,
             "runs that save at least 99 %": f"{sum(np.sum(np.array(v) <= 0.01) for v in parts.values())} of {sum(len(v) for v in parts.values())}"}
+    if ahead:
+        out["all materials, planner with memory"]["higher at the end than the memory without planner, mean, %"] = round(100 * (float(np.mean(ahead)) - 1), 1)
+    if clock:
+        out["elapsed time, planner with memory"] = {
+            "less than NMO in the median run of the median material, %": round(100 * (1 - np.median([np.median(v) for v in clock.values()])), 2),
+            "runs that save at least 99 %": f"{sum(np.sum(np.array(v) <= 0.01) for v in clock.values())} of {sum(len(v) for v in clock.values())}"}
     (FOLDER / "summary.json").write_text(json.dumps(out, indent=1) + "\n")
     print(json.dumps(out, indent=1))
 

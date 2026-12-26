@@ -12,10 +12,16 @@ Every number is produced by a script in `benchmarks/` and stored in `results/`.
 | | Contacts that leave the film, on the authors' own 36 example shapes | 27 of 108 | **0 of 108** | none left |
 | | Experiments to find 80 % of the best materials, on the three data sets not used for tuning | 28, 38, 137 | **22, 36, 126** | 5 to 21 % fewer |
 | CSAIL composites | Simulation work to reach NSGA-II's result after 20,000 simulations | 20,000 | **143** | **99.3 % less** |
-| | Simulation work to reach the result of CSAIL's own search, NMO, after 3.5 GPU hours | 983 | **71** | 92.8 % less |
+| | Simulation work to reach the result of CSAIL's own search, NMO, starting from nothing | 983 | **71** | 92.8 % less |
+| | The same on five materials new to the planner, with a memory of 36 other materials, median | 792 | **4.7** | **99.4 % less** |
+| | Time for that on one T4 GPU, median | 3.0 h | **11 s** | **99.9 % less** |
 
-**In short:** the gap reaches 99 % in training time, answer time, wasted travel and simulation work against NSGA-II. It does not reach 99 % in
-accuracy, in the number of laboratory experiments, or against CSAIL's own search.
+The unit of simulation work is an average full fracture simulation. The last two rows leave out what the memory cost, once: the work of six runs
+of NMO.
+
+**In short:** the gap reaches 99 % in training time, answer time, wasted travel, simulation work against NSGA-II and, with the memory, simulation
+work and time against CSAIL's own search. It does not reach 99 % in accuracy, in the number of laboratory experiments, or against CSAIL's search
+when the planner starts from nothing.
 
 ## What "99 % better" can and cannot mean
 
@@ -156,7 +162,7 @@ two neural networks on all simulations so far, lets an evolutionary algorithm (N
 most promising designs, again and again. The score is the *hypervolume*: the area under the best trade-offs found so far. In the paper
 NMO needs 1,830 to 4,990 simulations to reach what NSGA-II reaches after 20,000.
 
-**This work.** The planner in `matengine/composites/planner.py` rests on four ideas.
+**This work.** The planner in `matengine/composites/planner.py` starts from nothing, like the other two, and rests on four ideas.
 
 * *Cheap tests that keep the physics.* A narrow specimen pulled 80 times faster costs 1/125 of a full test, a wider one pulled 20 times
   faster 1/27. The height and both halves of the specimen are kept. That matters: see the table below.
@@ -185,7 +191,8 @@ description, and a GPU version of it (`gpu.py`) runs the comparison. Checks:
   to 5·10⁻¹³ and with the time-stepping simulator to 0.4 %;
 * the toughness of the uniform rigid and interface materials matches the paper's calibrated values within 0.2 %;
 * on twelve random designs the cheap tests agree between GPU and CPU within 0.2 %. For the full test the median difference is 0.6 % and
-  the largest 16 %: a rounding difference can send a crack another way. The second simulation below deals with that.
+  the largest 16 %: a rounding difference can send a crack another way. A change of one part in a million in the material constants does the
+  same on one and the same CPU. The second simulation below deals with that.
 
 The paper does not list its fitted constants. Mine lie inside its published ranges. The failure threshold of the soft material is the
 least certain: the toughness of a pure soft bar jumps between 0.03 and 0.07 MPa (paper: 0.054) depending on whether a last filament breaks.
@@ -202,22 +209,81 @@ before its ten final searches started.
 | MIT's NMO, 4 runs of 3.5 GPU hours | 2.03 | 2.54 | 3.34 | **3.93** after 983 | not reached | **983** |
 | This work, 10 runs | 3.52 | 4.20 | 4.60 | 4.80 after 276 | **143** | **71** |
 
-* **Against NSGA-II: 99.3 % less simulation work.** Five of the 10 searches get there with less than 1 % of its work, four need 202 to 274 and one did not get there within 276. Resampling the runs
-  gives a 95 % interval from 99.6 % down to an unknown lower end, because 3 % of the resampled means do not reach the level within the work of 276 simulations.
-* **Against NMO: 92.8 % less**, measured at the level NMO had reached when its time ran out. That is a clear gain but not 99 %. NMO's runs
-  stopped after 1,278 to 1,421 simulations instead of the 5,000 the paper allows, because retraining the networks takes longer every
-  round. One of the four runs passed NSGA-II's level early, after the work of 119 simulations; the other three never did.
+* **Against NSGA-II: 99.3 % less simulation work.** Five of the 10 searches get there with less than 1 % of its work, four need 202 to 274 and
+  one did not get there within 276. Resampling the runs gives a 95 % interval from 99.6 % down to an unknown lower end, because 3 % of the
+  resampled means do not reach the level within the work of 276 simulations.
+* **Against NMO: 92.8 % less**, measured at the level NMO had reached when its time ran out. That is a clear gain but not 99 %; the next section
+  is about closing that gap. NMO's runs stopped after 1,278 to 1,421 simulations instead of the 5,000 the paper allows, because retraining the
+  networks takes longer every round. One of the four runs passed NSGA-II's level early, after the work of 119 simulations; the other three
+  never did.
 * **Luck counts in every search.** A search picks designs whose simulation went well. I therefore simulated the 391 winning designs of all
-  runs again with the CPU version. 12 % of them change by more than 10 %. NSGA-II falls from 4.44 to 4.19 and NMO from 3.96 to 3.70,
-  while this work, after the work of 200 simulations, stays at 4.60. By these second values, NSGA-II's final
-  level takes this work 119 simulations of work (99.4 % less) and NMO's 61 (94.6 % less).
+  runs again with the CPU version. 12 % of them change by more than 10 %. NSGA-II falls from 4.44 to 4.19 and NMO from 3.96 to 3.70 (3.85 on
+  another computer), while this work, after the work of 200 simulations, stays at 4.60. By these second values, NSGA-II's final level takes
+  this work 119 simulations of work (99.4 % less) and NMO's 61 (94.6 % less).
 * **Planning takes time too.** Until it reaches NSGA-II's level, the planner thinks for 490 seconds on one CPU core. The simulations themselves
   take a T4 GPU about 96 seconds when it is fully used, against 3.7 hours for NSGA-II. In elapsed time the saving is about 96 %, not 99 %.
 
-**What to keep in mind.** The settings of the planner were chosen on the same simulator with other random seeds; NMO and NSGA-II use the paper's
-settings. The large steps were added after I had looked at the best designs of my own development runs and of NSGA-II's first two runs. No
-design was copied. NSGA-II starts a new simulation whenever one finishes, instead of in generations. Where the paper is silent on NMO's
-networks (strides, padding, scaling), I chose.
+### New materials: a planner that remembers
+
+The planner above starts from nothing for every material, and so does NMO. But a design that is good for one pair of materials is often good
+for another. `matengine/composites/experience.py` uses this:
+
+* *A memory.* 1,235 designs that were among the best on 36 practice materials, each with a cheap test on all of these materials. The practice
+  materials are drawn at random: stiffness, strength and damping within a factor of three of the calibrated values, and every constant inside
+  the range the paper publishes.
+* *A few tests tell where a new material belongs.* The planner describes it as a mixture of the practice materials. 35 cheap tests of
+  remembered designs, together a quarter of a full simulation, give a first mixture; every later test sharpens it.
+* *Small rounds.* 25 cheap tests, 5 medium ones, 1 full test, and again. A third of the cheap tests go to remembered designs, the rest to new
+  variants of the best ones. As before, only full tests count.
+
+**Protocol.** Four materials (101 to 104) were set aside before any planner was tried on them. NMO ran on them first, each time alone on a T4 GPU
+for 3.3 hours. Its results were stored unopened until the planner and its memory were frozen and pushed, together with the plan of this
+comparison (commits `2cbae74` and `29dc46a`). The fifth is the calibrated material from above, where NMO's results were known already. Nothing the
+planner learned on these five is in the memory. Its settings were chosen on practice materials and on eight more that are not in the memory.
+
+| Material | Level NMO reaches (10¹⁵ N²/m⁴) | Work of NMO until then | Work of this planner until then, mean of 5 searches | Less work | Searches that save at least 99 % | Level of this planner after a work of 20 |
+|---|---|---|---|---|---|---|
+| 101 | 1.14 | 576 | **1.4** | **99.75 %** | 5 of 5 | 2.38 |
+| 102 | 2.07 | 792 | **3.6** | **99.55 %** | 5 of 5 | 2.55 |
+| 103 | 2.12 | 676 | **4.7** | **99.31 %** | 5 of 5 | 2.49 |
+| 104 | 1.96 | 855 | 19.7 | 97.69 % | 0 of 5 | 1.96 |
+| calibrated, 4 runs of NMO | 3.93 | 979 | **6.1** | **99.38 %** | 5 of 5 | 4.85 |
+
+![Hypervolume against work on five new materials](img/new_materials.png)
+
+* **99.4 % less work than NMO** in the median search on the median material (95 % interval 98.3 to 99.75). 20 of 25 searches save at least 99 %.
+* **99.9 % less time.** Ten more searches per material ran on a T4 GPU, one at a time. On four of the five materials the median search reaches
+  NMO's level after 2 to 12 seconds; NMO needed 3 hours on the same kind of GPU. Starting the program and loading the memory adds about 4
+  seconds. These searches also confirm the work: 40 of 50 save at least 99 %.
+* **Material 104 is the exception.** Of its 15 searches, five reached NMO's level within the work of 20 simulations, and none of them saved 99 %.
+* **It is not luck.** I simulated all winning designs of NMO and of the 25 searches a second time, the planner's own with constants changed by one
+  part in a million, enough to send a crack another way. The result stays the same: 99.4 %, 20 of 25.
+* **Most of the saving comes from the memory, not from the planner.** Simulating remembered designs one after another, in an order fixed before
+  any test, is as fast on four of the five materials (99.2 to 99.9 % less work than NMO). The planner adds what comes after: its level after a
+  work of 20 is on average 14 % higher than where the memory alone ends, and on material 104 the memory alone never gets as far as NMO.
+* **Without the memory** the planner needs a work of 6, 94 and 113 on materials 101 to 103, one search each. That is 99, 88 and 83 % less than
+  NMO. On material 104 it did not get there within 150.
+
+**The price.** Building the memory took the work of about 4,800 full simulations, as much as six runs of NMO, once
+(`results/composites/practice.json`). Measured against NMO, that pays from about the seventh new material on; measured against this planner
+without memory, only after about sixty. The memory comes with this package, so nobody has to pay the price again.
+
+### What to keep in mind
+
+* **A larger area, but fewer designs.** The score is the area under the best trade-offs, as in the paper. This planner runs few full tests, so
+  its front has few designs with gaps between them: 3 to 6 after 1 % of NMO's work on the new materials, 6 to 11 after the work of 71 above.
+  NMO ends with 22 to 67. After 1 % of the work, one of the planner's designs beats about a quarter of NMO's designs in both stiffness and
+  toughness; after a work of 20 it is 39 %.
+* **NMO got less than the paper allows.** Its runs on the new materials stopped after 1,257 to 1,454 simulations, one run per material, and the
+  paper allows 5,000. With more time it would get further. 95 % of its time goes into training its networks, so the comparison of
+  *time* depends on my implementation and on the GPU. The comparison of *work* does not.
+* **A memory would help others too.** NMO or any other search could start from the same memory, and the gap would shrink.
+* **The memory has borders.** It knows this kind of pattern, this notched test and constants within a factor of three of the calibrated ones.
+  How much it helps further away was not measured. The command `matengine design` gives a warning when a constant lies outside.
+* **Choices I made.** The settings of the planner were chosen on the same simulator with other random seeds; NMO and NSGA-II use the paper's
+  settings. The large steps were added after I had looked at the best designs of my own development runs and of NSGA-II's first two runs. No
+  design was copied. NSGA-II starts a new simulation whenever one finishes, instead of in generations. Where the paper is silent on NMO's
+  networks (strides, padding, scaling), I chose.
 
 ## Limits
 

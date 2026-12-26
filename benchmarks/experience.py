@@ -8,6 +8,11 @@
 The memory in this package: materials 1 to 20 from scratch, then two rounds of practice with 25 to 40 added (13 to 16 joined in the second).
 Materials 21 to 24 and 41 to 44 were for checks during development and never entered it. Numbers from 101 upwards belong to the comparison in
 `new_materials.py`, and so does the calibrated material: nothing the planner learned about them is in the memory.
+
+`results/composites/practice/` holds all 300,000 tests of these searches. From them, `table` builds the memory of this package again, in about an
+hour on 4 cores. To teach it a material of your own number, run `search` or `practice` for that number first and `table` afterwards. The planner
+was still being improved between the rounds, so repeating the searches gives a similar memory, not the same one. What all this cost is in
+`results/composites/practice.json`.
 """
 import argparse
 import os
@@ -34,7 +39,7 @@ PER_MATERIAL = 60, 20                                               # designs to
 def load(number):
     """Every test done so far on a practice material: bits, stiffness, log toughness in the three tests (NaN if not done)."""
     with np.load(FOLDER / f"{number}.npz") as f:
-        return np.unpackbits(f["x"], axis=1)[:, :K], f["e"], f["t"].astype(float)
+        return np.unpackbits(f["x"], axis=1)[:, :K], f["e"].astype(float), f["t"].astype(float)
 
 
 def save(number, x, e, t):
@@ -45,7 +50,7 @@ def save(number, x, e, t):
     every = np.full((len(first), 3), np.nan)
     for row, k in zip(t, same.ravel()):
         every[k] = np.where(np.isnan(every[k]), row, every[k])
-    np.savez_compressed(FOLDER / f"{number}.npz", x=np.packbits(x[first], axis=1), e=e[first], t=every.astype(np.float32))
+    np.savez_compressed(FOLDER / f"{number}.npz", x=np.packbits(x[first], axis=1), e=e[first].astype(np.float32), t=every.astype(np.float32))
 
 
 def value(t):
