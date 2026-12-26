@@ -7,11 +7,12 @@ Fast, checkable models for three jobs in materials research. Each one is measure
 | Suggest synthesis recipes for zeolites | [DiffSyn](https://github.com/eltonpan/zeosyn_gen) | **99.9 % less training time** and **99.98 % less time per answer**, with recipes 11 % closer to the published ones |
 | Plan the route of a contact probe | [self-driving lab for thin films](https://github.com/PV-Lab/SDCNN) | **99.7 % less avoidable travel**; 104 of 115 routes proven shortest |
 | Choose the next experiment | [planners of the same lab](https://github.com/PV-Lab/Benchmarking) | 5 to 21 % fewer experiments on data sets not used for tuning |
-| Find stiff and tough composites | [CSAIL's search](https://pmc.ncbi.nlm.nih.gov/articles/PMC10836719/) | **99.4 % less simulation work** than CSAIL's own NMO on five materials it had not seen, thanks to a memory of 36 others; 92.8 % less without that memory |
+| Find stiff and tough composites | [CSAIL's search](https://pmc.ncbi.nlm.nih.gov/articles/PMC10836719/) | **99.4 % less simulation work** and 99.9 % less time than CSAIL's own NMO, on five materials that are not in its memory of 36 others; 88 to 93 % less work when it starts from nothing |
 
 The gap is 99 % in computing cost and in waste. It is not 99 % in accuracy, and it cannot be: published recipes for the same material differ
-from each other too much. Building the memory for composites took as much work as six runs of NMO, once.
+from each other too much. The memory for composites took as much work as six runs of NMO, once; it comes with this package.
 
+All of this is computed: on published data, on synthetic films and on a rebuilt simulator. MIT's groups also built and tested real samples.
 The full comparison, with the cases where the new model is *not* better, is in [docs/REPORT.md](docs/REPORT.md).
 
 ## Install
