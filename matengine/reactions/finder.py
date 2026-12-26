@@ -23,14 +23,15 @@ from .thermo import R, T, T0, Reaction, Table
 HOT = 1800.                                                         # K, a mixture this hot burns through even if nothing melts (Merzhanov)
 MELTS = 1.1                                                         # so does one that melts its first element or halide with this margin (Su)
 PREHEAT = 1000.                                                     # K, highest preheating considered
-VIOLENT = 2800.                                                     # K, a fuel that gets this hot with oxygen, a halogen (free or in a compound), sulfur, selenium or phosphorus is not suggested
+VIOLENT = 2800.                                                     # K, a fuel that gets this hot with one of FEEDS, free or in a compound, is not suggested
 RISE = 300.                                                         # K, a preheated mixture has to get this much hotter by itself
 GAS_IN = 100.                                                       # bar, highest pressure of a gas that takes part
 CLOSE = 5.                                                          # kJ per mol of atoms, energies cannot tell such small differences
 CHARGE = {e: int(n) for n, v in {
     1: "H Li Na K Rb Cs Ag", 2: "Be Mg Ca Sr Ba Zn Cd Hg", 3: "B Al Ga In Sc Y La Nd Sm Eu Gd Dy Ho Er Tm Yb Lu Cu Au Tl",
     4: "C Si Ge Sn Pb Ti Zr Hf Ce Pr Tb Fe Co Ni Rh Pd Pt", 5: "P As Sb Bi V Nb Ta Ir", 6: "S Se Te Cr Mo W Ru", 7: "Mn Re", 8: "Os"}.items() for e in v.split()}
-HALOGENS = "F Cl Br I".split()
+HALOGENS, ALKALI, EARTHS = "F Cl Br I".split(), "Li Na K Rb Cs".split(), "Mg Ca Sr Ba".split()
+FEEDS = "O S Se Te P As Sb Bi".split() + HALOGENS                   # what makes a fuel burn violently
 FUELS = "Fe Ti Ni Co Mn Cu Nb Ta W Mo Zr Si Al V Cr Sn".split()     # metals that can replace a part of their oxide and burn with oxygen
 TOXIC = "As Ba Be Cd Hg Pb Tl Se Te Os Ni Co Cr Sb V".split()
 
@@ -101,15 +102,19 @@ class Route:
 class Finder:
     def __init__(self, table=None):
         t = self.table = table or Table()
-        r = {k: {int(i): v for i, v in d.items()} for k, d in t.records.items() if k != "titles"}
+        r = {k: {int(i): v for i, v in d.items()} for k, d in t.records.items() if k not in ("titles", "pairs")}
         self.titles = t.records.get("titles", {})
         self.names, self.used, self.papers, self.furnace = r["names"], r["used"], r["fast"], r["furnace"]
         self.names.update({t.find(a): b for a, b in (("LiH3O2", "LiOH·H2O"), ("Sr(OH)2", "Sr(OH)2"), ("Ba(OH)2", "Ba(OH)2"))})
         self.comps, self.relatives, self.close = {}, {}, {}
+        p = t.records.get("pairs", {"fuels": [], "feeds": [], "flash": []})
+        self.pairs = {(a, b): x == "1" for a, line in zip(p["fuels"], p["flash"]) for b, x in zip(p["feeds"], line)}
         col = t.column
         halide = (t.comp[:, [col[e] for e in HALOGENS]] > 0).any(1)
         self.wets = (t.simple | halide) & ~t.gas
-        self.feeds = (t.comp[:, col["O"]] > 0) | halide | t.simple & (t.comp[:, [col[e] for e in ("S", "Se", "P")]] > 0).any(1)     # what makes a fuel burn violently
+        self.feeds = (t.comp[:, [col[e] for e in FEEDS]] > 0).any(1)
+        self.fuels = (t.simple | (t.comp[:, col["O"]] == 0) & ~halide) & ~t.gas
+        self.acid = t.find("P2O5")
         self.salt = [col[e] for e in HALOGENS]
         self.nonmetal = [col[e] for e in "H B C N O P S As Se Te".split() + HALOGENS]
         self.stock = [i for i, n in self.used.items() if n >= 4 and not t.simple[i] and problem(self.comp(i), True) is None
@@ -169,12 +174,16 @@ class Finder:
         gases = {self.name(i) for i in x.left if t.gas[i]}
         notes = []
         if r.violent:
-            notes.append("VIOLENT: throws out molten or burning material. Do not mix these powders; take another route")
+            powder = [i for i in x.left if not t.gas[i]]
+            why = next((f"{self.name(i)} and {self.name(j)} alone can go off like a flash" for i in powder for j in powder if self.flash(i, j)), "throws out molten or burning material")
+            notes.append(f"VIOLENT: {why}. Do not mix these powders; take another route")
         elif r.speed != "F":
             notes.append(f"glows at up to {r.own - 273:.0f} °C within seconds: gram amounts, behind a shield, away from anything that burns; "
                          + ("follow the paper" if x.right[0] in self.papers else "no paper on it here, so only for people trained in this"))
             if any(self.feeds[i] for i in x.left) and free:
                 notes.append("weigh exactly: with other amounts the same powders can get much hotter")
+        elif r.own > 1500:
+            notes.append(f"once it starts it can heat itself to {r.own - 273:.0f} °C: gram amounts, warm it up slowly")
         hot = r.own if r.speed != "F" else self.furnace_at(x)[0] + 273.15
         vapour = sorted(self.name(i) for i in x.left if not t.gas[i] and t.num["Tb"][i] < hot)
         if vapour:
@@ -210,7 +219,8 @@ class Finder:
         if relatives:
             self.relatives[i] = relatives
             self.wets = np.append(self.wets, False)
-            self.feeds = np.append(self.feeds, bool(set(self.comp(i)) & {"O", *HALOGENS}))
+            self.feeds = np.append(self.feeds, bool(set(self.comp(i)) & set(FEEDS)))
+            self.fuels = np.append(self.fuels, not set(self.comp(i)) & {"O", *HALOGENS})
         return i
 
     def find(self, formula, start=False):
@@ -318,10 +328,44 @@ class Finder:
         return low
 
     def violent(self, rows, amount, own):
+        """Would a mixture throw out burning material, as a whole or because two of its powders go off by themselves?"""
+        t, left, k = self.table, amount < 0, rows.shape[1]
+        element, gas = (left & t.simple[rows] & ~t.gas[rows]).any(1), (left & t.gas[rows]).any(1)
+        whole = (element | ~gas) & (left & self.feeds[rows]).any(1) & (own >= VIOLENT)
+        u, at = np.unique(rows, return_inverse=True)
+        at, flash = at.reshape(rows.shape), np.zeros((len(u), len(u)), bool)
+        powder = [i for i in np.unique(at[left]) if not t.gas[u[i]]]
+        for i in powder:
+            for j in powder:
+                flash[i, j] = i != j and self.flash(int(u[i]), int(u[j]))
+        return whole | np.any([left[:, i] & left[:, j] & flash[at[:, i], at[:, j]] for i in range(k) for j in range(k)], axis=0)
+
+    def flash(self, a, b):
+        """Can the powder a go off with the powder b by themselves, perhaps while they are ground together?
+
+        True if a is a fuel (an element, or a compound without oxygen and halogens), b holds one of FEEDS, and a is an alkali metal,
+        or the two reach 2,800 K in their hottest ratio, or 1,800 K if b gives off oxygen or iodine below 1,000 K. True also for P2O5
+        with a strong base: they react violently when warmed at one spot (NOAA, CAMEO Chemicals 4233).
+        """
         t = self.table
-        left = amount < 0
-        fuel = (left & t.simple[rows] & ~t.gas[rows]).any(1)
-        return fuel & (left & self.feeds[rows]).any(1) & (own >= VIOLENT)
+        if a == self.acid:
+            c = set(self.comp(b))
+            return "O" in c and c <= {"O", "H", *ALKALI, *EARTHS}
+        if not (self.fuels[a] and self.feeds[b]):
+            return False
+        if (a, b) not in self.pairs:
+            easy = b == t.find("I") or t.find("O2") in t.stable(t.comp[b], 1000., .2, trust=(b,))
+            self.pairs[a, b] = bool(t.simple[a]) and next(iter(self.comp(a))) in ALKALI or self.hottest(a, b) >= (HOT if easy else VIOLENT)
+        return self.pairs[a, b]
+
+    def hottest(self, a, b):
+        """Own temperature of two materials in the ratio that gets hottest. What is left over only has to be warmed up."""
+        t, best = self.table, 0.
+        for share in np.arange(1, 10) / 10:                         # of the atoms that come from a
+            n = np.array([share / t.atoms[a], (1 - share) / t.atoms[b]])
+            end = t.stable(n @ t.comp[[a, b]], trust=(a, b))
+            best = max(best, Reaction(t, [a, b], list(end), n, list(end.values())).own_temperature())
+        return best
 
     def furnace_at(self, reaction):
         """Usual furnace temperature (°C) and time (h): published for the product, else a guess from its melting point that is
@@ -433,6 +477,10 @@ class Finder:
         if not len(rows):
             return [], 0
         rows, amount = self.blend(rows, amount)
+        fine = ~(((amount < 0) & t.simple[rows] & ~t.gas[rows]).any(1) & ((amount > 0) & (rows == t.find("O2"))).any(1))      # no oxygen gets away from a hot metal
+        if not fine.any():
+            return [], 0
+        rows, amount = rows[fine], amount[fine]
         own, speed, sure = self.judge(rows, amount)
         left, by = amount < 0, (amount > 0) & (rows != x)
         hot = self.violent(rows, amount, own)
@@ -490,8 +538,10 @@ class Finder:
                 if s - {metal[0], o2} <= c - {o2} and len(c - s) == 1 and e in self.comp(next(iter(c - s))):
                     both = np.unique(np.concatenate([r[a != 0], rows[j][amount[j] != 0]]))
                     v1, v0 = (np.array([w[q == i].sum() for i in both]) for q, w in ((r, a), (rows[j], amount[j])))
+                    o = int(np.flatnonzero(both == o2)[0])
+                    least = v0[o] / (v0[o] - v1[o]) if v0[o] > 0 else 0.                    # enough metal to leave no oxygen over
                     new_rows += [both] * 9
-                    new_amount += [np.where(np.abs(v := f * v1 + (1 - f) * v0) < 1e-9, 0, v) for f in np.arange(1, 10) / 10]
+                    new_amount += [np.where(np.abs(v := f * v1 + (1 - f) * v0) < 1e-9, 0, v) for f in least + (1 - least) * (np.arange(9) + (least == 0)) / 10]
                     break
         if not new_rows:
             return rows, amount

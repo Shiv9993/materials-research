@@ -25,10 +25,11 @@ ABSENT = {"Si/Al": (390, "no Al"), "Al/P": (1.6, "no P"), "Si/Ge": (90, "no Ge")
 
 def recipe(a):
     from .synthesis import RecipeModel, Recipes, Structures
+    from .synthesis.ranges import answers, informed
     recipes, structures = Recipes.load(), Structures.load()
     zeolite, osda = structures.pair(a.zeolite, a.osda)
     model = RecipeModel.load(a.model, recipes, structures)
-    prediction = model.predict_pairs(np.array([[zeolite, osda]]))[0]
+    prediction = informed(model.predict_pairs(np.array([[zeolite, osda]]))[0], recipes.raw)
     if a.sample:
         rows, share = prediction.sample(a.n, seed=a.seed), None
     else:                                                           # most probable distinct recipes
@@ -41,12 +42,22 @@ def recipe(a):
         rows, share = [first[k] for k in best], [share[k] for k in best]
     seen = ((recipes.zeolite == zeolite) & (recipes.osda == osda)).sum()
     print(f"{a.zeolite} with {structures.osdas[osda]}: "
-          + (f"{seen} published recipes for this pair" if seen else "no published recipe for this pair, suggestions come from related materials"), file=sys.stderr)
+          + (f"{seen} published {'recipe' if seen == 1 else 'recipes'} for this pair" if seen else "no published recipe for this pair, suggestions come from related materials"), file=sys.stderr)
+    known = answers(model.predict_pairs(np.array([[zeolite, osda]]), tilt=0)[0], recipes)
+    for text, names in (("surely with", known["in"]), ("surely without", known["out"]), ("not sure about", [f"{n} ({100 * p:.0f} %)" for n, p in known["open"].items()])):
+        if names:
+            print(f"  {text} {', '.join(names)}", file=sys.stderr)
+    show = lambda n, v: ABSENT[n][1] if n in ABSENT and v >= ABSENT[n][0] else f"{v:.4g}"
     out = csv.writer(sys.stdout)
+    if a.ranges:
+        out.writerow(["number"] + [f"{q} % {end}" for q in known["ranges"] for end in ("from", "to")])
+        for j, n in enumerate(recipes.names):
+            out.writerow([f"{n} ({UNITS[n]})" if n in UNITS else n] + [show(n, v) for r in known["ranges"].values() for v in r[j]])
+        return
     out.writerow([f"{n} ({UNITS[n]})" if n in UNITS else n for n in recipes.names]
                  + ([] if a.sample else ["probability"]) + ["made for", "source"])
     for i, r in enumerate(rows):
-        out.writerow([ABSENT[n][1] if n in ABSENT and v >= ABSENT[n][0] else f"{v:.4g}" for n, v in zip(recipes.names, recipes.raw[r])]
+        out.writerow([show(n, v) for n, v in zip(recipes.names, recipes.raw[r])]
                      + ([] if a.sample else [f"{share[i]:.3f}"])
                      + [structures.zeolites[recipes.zeolite[r]], f"https://doi.org/{recipes.dois[recipes.doi[r]]}"])
 
@@ -190,7 +201,7 @@ def react(a):
     if a.json:
         print(json.dumps(found, ensure_ascii=False, indent=1))
         return
-    print(f"{len(found)} reactions, answered in {time.perf_counter() - clock:.1f} s" + (f"; {violent} left out because they would be violent" if violent else ""), file=sys.stderr)
+    print(f"{len(found)} reaction{'' if len(found) == 1 else 's'}, answered in {time.perf_counter() - clock:.1f} s" + (f"; {violent} left out because they would be violent" if violent else ""), file=sys.stderr)
     for i, d in enumerate(found, 1):
         sure, celsius = "sure" if d["sure"] else "not sure", d["own temperature (K)"] - 273
         print(f"\n{i}. {d['reaction']}")
@@ -235,6 +246,7 @@ def main():
     r.add_argument("osda", help='SMILES of the template, or "OSDA-free"')
     r.add_argument("-n", type=int, default=10, help="number of recipes")
     r.add_argument("--sample", action="store_true", help="draw at random from the predicted distribution instead of listing the most likely")
+    r.add_argument("--ranges", action="store_true", help="a range for every number instead of recipes: 90 or 99 of 100 published values lie inside")
     r.add_argument("--seed", type=int, default=0)
     r.add_argument("--model", default=MODELS / "recipes_all.npz")
     r.set_defaults(run=recipe)

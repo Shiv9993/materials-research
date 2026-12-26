@@ -23,7 +23,8 @@ def main():
     dump = lambda v: json.dumps(v, ensure_ascii=False, separators=(",", ":"))
     many = lambda d: "{\n" + ",\n".join(f'"{k}":{dump(v)}' for k, v in sorted(d.items(), key=lambda q: int(q[0]))) + "\n}"
     parts = {"elements": dump(z["elements"].tolist()), "mass": dump([round(float(m), 5) for m in z["mass"]]),
-             "gas_cp": dump([[float(f"{x:.8g}") for x in row] for row in z["gas_cp"]]), **{k: many(v) for k, v in records.items() if k != "titles"},
+             "gas_cp": dump([[float(f"{x:.8g}") for x in row] for row in z["gas_cp"]]), **{k: many(v) for k, v in records.items() if k not in ("titles", "pairs")},
+             "pairs": "{" + ",\n".join(f'"{k}":{dump(v)}' for k, v in records["pairs"].items()) + "}",
              "titles": "{\n" + ",\n".join(f"{dump(k)}:{dump(v)}" for k, v in records["titles"].items()) + "\n}"}
     (folder / "recipes.json").write_text("{\n" + ",\n".join(f'"{k}":{v}' for k, v in parts.items()) + "\n}\n", encoding="utf8")
 

@@ -108,3 +108,29 @@ def test_a_template_never_reported_before_gets_a_prediction(recipes):
     m = RecipeModel.load(Path(__file__).resolve().parents[1] / MODEL, recipes, fresh)
     p = m.predict_pairs(np.array([pair]))[0]
     assert np.isfinite(p.p).all() and p.p.sum() == pytest.approx(1)
+
+
+def test_ingredients_and_ranges(model, recipes, structures):
+    """Sure answers and ranges: settings come from held-out materials, their hit rate from the test materials."""
+    import json
+
+    from matengine.synthesis import ranges as A
+    raw = np.array([[20, 1.72, 99, 250, .1, 0, .5, 0, 30, .2, 150, 72], [400, 1.72, 99, 250, 0, 0, 0, .5, 7, .5, 170, 180],
+                    [0, 1., 0, 0, 0, 0, 0, .1, 40, 1, 180, 48], [0, 0, 0, 0, 0, 0, 0, 0, 200, 0, 135, 72]], float)
+    held = [{n for n, x in zip(A.INGREDIENTS, row) if x} for row in A.ingredients(raw)]
+    assert held == [{"Si", "Al", "Na", "OH"}, {"Si", "F"}, {"Al", "P", "F"}, set()]
+    assert A.recorded(raw).tolist() == [True, True, True, False]
+    p = A.informed(model.predict(*("CHA", "C[N+](C)(C)C12CC3CC(CC(C3)C1)C2"), tilt=0), recipes.raw)
+    for j in (0, 8, 10):                                            # a value lies in the range exactly if its level is reached
+        y = np.quantile(recipes.raw[:, j], [.02, .2, .5, .8, .98])
+        t = A.level(p, recipes.raw, j, y)
+        for share in (.5, .9, .99):
+            low, high = A.interval(p, recipes.raw, j, share)
+            assert ((y >= low - 1e-5) & (y <= high + 1e-5)).tolist() == (t <= share).tolist()
+    known = A.answers(p, recipes)
+    assert "Si" in known["in"] and sorted(known["in"] + known["out"] + list(known["open"])) == sorted(A.INGREDIENTS)
+    assert (known["ranges"][99][:, 0] <= known["ranges"][90][:, 0]).all() and (known["ranges"][99][:, 1] >= known["ranges"][90][:, 1]).all()
+    from pathlib import Path
+    results = Path(__file__).resolve().parents[1] / "results" / "synthesis"
+    test, sealed = (json.loads((results / f"ranges_{n}.json").read_text()) for n in ("test", "test_sealed"))
+    assert test["ingredients"]["sure and right"] >= .99 and test["ingredients"]["sure"] > .4 and sealed["ingredients"]["sure and right"] == .9838

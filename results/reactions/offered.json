@@ -2,30 +2,32 @@
  "reactions": 231,
  "products": 162,
  "a surely fast way is offered": {
-  "right": 155,
+  "right": 153,
   "of": 162,
-  "%": 95.68,
+  "%": 94.44,
   "95 % range": [
-   91.4,
-   97.9
+   89.8,
+   97.1
   ]
  },
  "without one": [
   "C",
+  "CoSb3",
   "Cu",
   "Fe",
+  "MgNi3C",
   "Ni",
   "W",
   "WC",
   "ZrO2"
  ],
  "the paper's own mixture is among the answers": {
-  "right": 158,
+  "right": 148,
   "of": 231,
-  "%": 68.4,
+  "%": 64.07,
   "95 % range": [
-   62.1,
-   74.1
+   57.7,
+   70.0
   ]
  },
  "from the paper's mixture to its product": {
@@ -37,16 +39,16 @@
    100.0
   ]
  },
- "in the first ten": 228,
- "first": 162,
+ "in the first ten": 225,
+ "first": 160,
  "left out for safety": [
   "BaO2 is left out: nitrate, chlorate, peroxide, azide or similar: can explode",
   "Na2O2 is left out: nitrate, chlorate, peroxide, azide or similar: can explode"
  ],
  "seconds": {
-  "make, median": 0.057,
-  "make, longest": 0.53,
-  "start, median": 0.125,
-  "start, longest": 3.81
+  "make, median": 0.03,
+  "make, longest": 0.58,
+  "start, median": 0.095,
+  "start, longest": 3.21
  }
 }

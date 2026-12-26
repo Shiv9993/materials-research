@@ -3,7 +3,8 @@
     python benchmarks/mit_example.py                                          # score both methods, then 10,800 of our contacts on random shapes
     python benchmarks/mit_example.py --picture SDCNN_predicted_poses.png      # first read their contacts from their picture again
 
-The network's weights could not be downloaded, but the repository PV-Lab/SDCNN shows its answers in data/SDCNN_predicted_poses.png. The shapes
+This needs neither the network nor its weights (mit_films.py runs those): the repository PV-Lab/SDCNN shows its answers in
+data/SDCNN_predicted_poses.png. The shapes
 follow the authors' formula (utils.generateShapes) up to one random phase each. Phases and contacts are found by redrawing the picture until
 it matches; what is left are the smoothed edges. A contact is valid if all pixels under the probe lie on the film, as in the paper.
 """

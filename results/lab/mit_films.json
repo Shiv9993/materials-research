@@ -74,5 +74,22 @@
    "share of the probe off the film, worst contact %": 100.0,
    "milliseconds per film": 41.5
   }
+ },
+ "check": {
+  "films": 24,
+  "largest difference of the outputs (pixels or degrees)": 3.814697265625e-05,
+  "largest output": 115.0,
+  "their unchanged predictPoses": {
+   "films": 100,
+   "contacts": 300,
+   "valid contacts": 232,
+   "valid contacts %": 77.33,
+   "interval_95": [
+    71.33,
+    82.67
+   ],
+   "films with three valid contacts": 55,
+   "milliseconds per film": 340
+  }
  }
 }

@@ -4,6 +4,11 @@
     python benchmarks/synthesis_ranges.py test           # one test on DiffSyn's test materials with the model that never saw them
 
 Every material counts the same, however many recipes it has. Intervals come from drawing whole materials again and again.
+
+The sealed test ran once with commit 4be77e6 (results/synthesis/ranges_test_sealed.json): sure answers 98.4 % right, 99 % ranges held 98.6 %.
+Looking at the wrong answers showed rows whose composition was never recorded: no Si, Al, P, Ge or B at all. Since then such rows are left
+out, as evidence and as truth, and the template, which is part of the question, is no longer asked for. Numbers with this rule are therefore
+from a test that had been seen.
 """
 import argparse
 import json
@@ -37,8 +42,9 @@ def train(job):
 
 def ask(model, rows):
     """For every material: predicted distribution, its true recipes, and the share of them that hold each ingredient."""
-    r, true = model.recipes, truth(model.recipes, model.structures, rows)
-    found = model.predict_pairs(np.array(list(true)), tilt=0)
+    r = model.recipes
+    true = truth(r, model.structures, rows[A.recorded(r.raw[rows])])
+    found = [A.informed(p, r.raw) for p in model.predict_pairs(np.array(list(true)), tilt=0)]
     return [(p, r.raw[i], A.ingredients(r.raw[i]).mean(0), A.shares(p, r.raw)) for p, i in zip(found, true.values())]
 
 

@@ -23,7 +23,7 @@ def write(path, rows):
 
 def test_recipe(capsys, monkeypatch):
     rows, note = call(capsys, monkeypatch, "recipe", "CHA", "C[N+](C)(C)C12CC3CC(CC(C3)C1)C2", "-n", 4)
-    assert len(rows) == 4 and "published recipes for this pair" in note
+    assert len(rows) == 4 and "published recipes for this pair" in note and "surely with Si" in note
     p = [float(r["probability"]) for r in rows]
     assert p == sorted(p, reverse=True) and all(r["source"].startswith("https://doi.org/10.") for r in rows)
 

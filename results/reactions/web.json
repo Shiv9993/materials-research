@@ -1,13 +1,13 @@
 {
  "questions": 580,
  "same answer": 580,
- "reactions compared": 2498,
+ "reactions compared": 2268,
  "pellets compared": 101,
  "different": [],
  "JavaScript": {
-  "table ready (s)": 0.22,
+  "table ready (s)": 0.23,
   "median answer (s)": 0.002,
-  "longest answer (s)": 0.28,
-  "all questions (s)": 19.7
+  "longest answer (s)": 0.29,
+  "all questions (s)": 16.9
  }
 }

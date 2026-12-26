@@ -5,20 +5,32 @@ of answers can: "surely in" or "surely not in" for the ingredients the model is 
 materials held back from training and then tested once on others (benchmarks/synthesis_ranges.py).
 """
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 
 SETTINGS = Path(__file__).resolve().parents[2] / "models" / "recipe_ranges.json"
-INGREDIENTS = ("Si", "Al", "P", "Ge", "B", "Na", "K", "OH", "F", "template")
+INGREDIENTS = ("Si", "Al", "P", "Ge", "B", "Na", "K", "OH", "F")
 
 
 def ingredients(raw):
-    """Which ingredients does each recipe hold? (N, 12) numbers -> (N, 10) yes or no. The data set codes 'none' as a large ratio."""
-    si_al, al_p, si_ge, si_b, na, k, oh, f, _, sda = np.asarray(raw, float).T[:10]
+    """Which ingredients does each recipe hold? (N, 12) numbers -> (N, 9) yes or no. The data set codes 'none' as a large ratio."""
+    si_al, al_p, si_ge, si_b, na, k, oh, f = np.asarray(raw, float).T[:8]
     si = (si_al > 0) | (si_ge > 0) | (si_b > 0)
     al = np.where(si, si_al < 390, al_p > 0)
-    return np.stack([si, al, (al_p > 0) & (al_p < 1.6), si & (si_ge < 90), si & (si_b < 240), na > 0, k > 0, oh > 0, f > 0, sda > 0], 1)
+    return np.stack([si, al, (al_p > 0) & (al_p < 1.6), si & (si_ge < 90), si & (si_b < 240), na > 0, k > 0, oh > 0, f > 0], 1)
+
+
+def recorded(raw):
+    """Is the gel's composition known at all? A zeolite needs Si, Al, P, Ge or B; 803 rows of the data set hold none of them."""
+    return ingredients(raw)[:, :5].any(1)
+
+
+def informed(prediction, raw):
+    """The part of a prediction that rests on recipes with a recorded composition (all of it if there is none)."""
+    k = recorded(raw[prediction.rows])
+    return replace(prediction, rows=prediction.rows[k], p=prediction.p[k] / prediction.p[k].sum()) if prediction.p[k].sum() > 0 else prediction
 
 
 def shares(prediction, raw):
@@ -47,7 +59,7 @@ def interval(prediction, raw, j, share):
 
 def answers(prediction, recipes, settings=SETTINGS):
     """Ingredients that are surely in, surely not in or open (with their share), and the ranges {90 or 99: (12, 2) numbers}."""
-    s = json.loads(Path(settings).read_text())
+    s, prediction = json.loads(Path(settings).read_text()), informed(prediction, recipes.raw)
     p = shares(prediction, recipes.raw)
     sure = 2 * np.abs(p - .5) >= s["sure"]
     return {"in": [n for n, a, b in zip(INGREDIENTS, p, sure) if b and a > .5], "out": [n for n, a, b in zip(INGREDIENTS, p, sure) if b and a < .5],

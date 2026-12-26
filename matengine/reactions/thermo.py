@@ -1,7 +1,7 @@
 """Heat of reactions: formulas, balanced equations, and the temperature a reaction reaches by itself.
 
 Energies come from measurements where they exist, otherwise from Materials Project calculations corrected towards
-measurements (benchmarks/reactions_data.py). Heat contents follow one Einstein curve per material plus melting and boiling.
+measurements (scripts/build_reaction_table.py). Heat contents follow one Einstein curve per material plus melting and boiling.
 """
 import json
 import re

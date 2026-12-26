@@ -1,17 +1,17 @@
 {
  "development": {
   "all": {
-   "right": 2254,
+   "right": 2255,
    "of": 2258,
-   "%": 99.82,
+   "%": 99.87,
    "95 % range": [
-    99.5,
-    99.9
+    99.6,
+    100.0
    ]
   },
   "sure ones": {
-   "right": 1845,
-   "of": 1845,
+   "right": 1987,
+   "of": 1987,
    "%": 100.0,
    "95 % range": [
     99.8,
@@ -19,12 +19,12 @@
    ]
   },
   "fast": {
-   "right": 131,
+   "right": 132,
    "of": 134,
-   "%": 97.76,
+   "%": 98.51,
    "95 % range": [
-    93.6,
-    99.2
+    94.7,
+    99.6
    ]
   },
   "furnace": {
@@ -38,7 +38,6 @@
   },
   "wrong": [
    "Ti + Ni -> TiNi",
-   "Cr + N2 -> Cr2N",
    "Al + B -> AlB2",
    "3 HCl + 0.5 Pr2O3 -> 1 PrCl3 + 1.5 H2O"
   ],
@@ -67,30 +66,30 @@
  },
  "sealed 1": {
   "all": {
-   "right": 117,
+   "right": 118,
    "of": 120,
-   "%": 97.5,
+   "%": 98.33,
    "95 % range": [
-    92.9,
-    99.1
+    94.1,
+    99.5
    ]
   },
   "sure ones": {
-   "right": 98,
-   "of": 98,
+   "right": 102,
+   "of": 102,
    "%": 100.0,
    "95 % range": [
-    96.2,
+    96.4,
     100.0
    ]
   },
   "fast": {
-   "right": 51,
+   "right": 52,
    "of": 54,
-   "%": 94.44,
+   "%": 96.3,
    "95 % range": [
-    84.9,
-    98.1
+    87.5,
+    99.0
    ]
   },
   "furnace": {
@@ -103,7 +102,6 @@
    ]
   },
   "wrong": [
-   "Fe + Ti -> TiFe",
    "Fe + Mn + Si -> Fe2MnSi",
    "TiC + Si -> TiSi2 + SiC"
   ],
@@ -126,11 +124,11 @@
    ]
   },
   "sure ones": {
-   "right": 119,
-   "of": 119,
+   "right": 123,
+   "of": 123,
    "%": 100.0,
    "95 % range": [
-    96.9,
+    97.0,
     100.0
    ]
   },
@@ -157,17 +155,17 @@
  },
  "everything together": {
   "all": {
-   "right": 2506,
+   "right": 2508,
    "of": 2513,
-   "%": 99.72,
+   "%": 99.8,
    "95 % range": [
-    99.4,
+    99.5,
     99.9
    ]
   },
   "sure ones": {
-   "right": 2062,
-   "of": 2062,
+   "right": 2212,
+   "of": 2212,
    "%": 100.0,
    "95 % range": [
     99.8,
@@ -223,8 +221,8 @@
  },
  "own temperature against published values": {
   "values": 25,
-  "typical error %": 4.8,
-  "mean error %": 0.1
+  "typical error %": 5.1,
+  "mean error %": 0.3
  },
  "front speed (its scale was fitted on these)": {
   "values": 20,
@@ -234,21 +232,21 @@
  "published product against the most stable mixture": {
   "reactions": 235,
   "same": {
-   "right": 216,
+   "right": 222,
    "of": 235,
-   "%": 91.91,
+   "%": 94.47,
    "95 % range": [
-    87.7,
-    94.8
+    90.8,
+    96.7
    ]
   },
   "within 5 kJ/mol of atoms": {
-   "right": 230,
+   "right": 232,
    "of": 235,
-   "%": 97.87,
+   "%": 98.72,
    "95 % range": [
-    95.1,
-    99.1
+    96.3,
+    99.6
    ]
   }
  },
@@ -263,21 +261,21 @@
     "reaction": "3 MnCl2 + Mg3N2 -> Mn3N2 + 3 MgCl2",
     "finder": "F",
     "sure": false,
-    "own temperature (K)": 797,
+    "own temperature (K)": 773,
     "paper": "10.1021/acs.chemmater.9b01565"
    },
    {
     "reaction": "Al + 2 B -> AlB2",
     "finder": "F",
     "sure": false,
-    "own temperature (K)": 559,
+    "own temperature (K)": 612,
     "paper": "openalex W2361298275"
    },
    {
     "reaction": "Si + 3 B -> SiB3",
     "finder": "F",
     "sure": false,
-    "own temperature (K)": 551,
+    "own temperature (K)": 547,
     "paper": "10.1515/ijmr-2020-1111002"
    },
    {
@@ -291,7 +289,7 @@
     "reaction": "Mg + C + 3 Ni -> MgCNi3",
     "finder": "P",
     "sure": false,
-    "own temperature (K)": 761,
+    "own temperature (K)": 821,
     "paper": "openalex W2378276801"
    },
    {
@@ -305,35 +303,35 @@
     "reaction": "4 B + C -> B4C",
     "finder": "F",
     "sure": false,
-    "own temperature (K)": 886,
+    "own temperature (K)": 906,
     "paper": "10.3390/ma6051903"
    },
    {
     "reaction": "3 Nb + Al -> Nb3Al",
     "finder": "P",
     "sure": true,
-    "own temperature (K)": 824,
+    "own temperature (K)": 825,
     "paper": "J. Alloys Compd. 2006, core.ac.uk/download/226238748.pdf"
    },
    {
     "reaction": "2 Nb + Al -> Nb2Al",
     "finder": "S",
     "sure": true,
-    "own temperature (K)": 1323,
+    "own temperature (K)": 1319,
     "paper": "J. Alloys Compd. 2006, core.ac.uk/download/226238748.pdf"
    },
    {
     "reaction": "5 Mo + 3 Si -> Mo5Si3",
     "finder": "P",
     "sure": true,
-    "own temperature (K)": 1707,
+    "own temperature (K)": 1709,
     "paper": "10.3103/s1061386208010056"
    },
    {
     "reaction": "W + C -> WC",
     "finder": "F",
     "sure": false,
-    "own temperature (K)": 1080,
+    "own temperature (K)": 1081,
     "paper": "openalex W2384809210"
    },
    {
@@ -347,7 +345,7 @@
     "reaction": "4 Mn + 7 Si -> Mn4Si7",
     "finder": "F",
     "sure": false,
-    "own temperature (K)": 1413,
+    "own temperature (K)": 1464,
     "paper": "10.1038/ncomms5908"
    },
    {
@@ -361,7 +359,7 @@
     "reaction": "Mg + 2 B -> MgB2",
     "finder": "S",
     "sure": true,
-    "own temperature (K)": 1499,
+    "own temperature (K)": 1507,
     "paper": "10.2172/3011758"
    }
   ]

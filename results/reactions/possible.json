@@ -1,25 +1,25 @@
 {
  "called possible": {
-  "right": 147,
+  "right": 149,
   "of": 154,
-  "%": 95.45,
+  "%": 96.75,
   "95 % range": [
-   90.9,
-   97.8
+   92.6,
+   98.6
   ]
  },
  "sure of the direction, and right": {
-  "right": 95,
-  "of": 98,
-  "%": 96.94,
+  "right": 96,
+  "of": 100,
+  "%": 96.0,
   "95 % range": [
-   91.4,
-   99.0
+   90.2,
+   98.4
   ]
  },
  "guess of the furnace temperature": {
   "products": 2351,
-  "typical miss (K)": 148,
-  "80 % within (K)": 290
+  "typical miss (K)": 149,
+  "80 % within (K)": 295
  }
 }

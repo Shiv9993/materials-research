@@ -6,9 +6,9 @@
   const CLASS = { S: "Seconds, by itself", P: "Seconds, after preheating", F: "Hours, in a furnace" };
   const EXAMPLES = { make: ["Ti3SiC2", "TiB2", "MoSi2", "ZrNiSn", "Mg2Si", "AlN", "NiAl", "LiCoO2", "Li7La3Zr2O12"], start: ["Ti, Si, C", "Mo, Si", "ZrCl4, MgB2", "Al, B2O3, TiO2", "BaCO3, TiO2"], equation: ["Ti + 2 B -> TiB2", "3 Ni + Al -> Ni3Al", "BaCO3 + TiO2 -> BaTiO3 + CO2"] };
   // product, usual hours in published furnace recipes, made by burning in a paper we know? (checked by tests/test_web.py)
-  const DAYS = [["Cu2ZnSnS4", 24, 1], ["Gd2Ti2O7", 24, 1], ["PtSb", 240, 0], ["Ho3NiGe2", 175, 0], ["IrTe2", 120, 0], ["BaFe2Se3", 96, 0], ["TiSb2", 96, 0], ["NbFeSb", 72, 0], ["BaTi2Sb2O", 50, 0], ["TiNiSn", 24, 0]];
-  const PROOF = [["Last sealed test: seconds or furnace", 135, 135, "47 burning reactions and 88 furnace recipes, never used before"], ["The same, when the finder said “sure”", 119, 119, "it is sure in 88 % of the cases"],
-    ["All published reactions we collected", 2506, 2513, "most of them were used to set the rule, so this is not a test"], ["Unseen furnace recipes: does it call them possible?", 147, 154, ""], ["“By itself” or “only after preheating”", 45, 52, "an estimate from the simulated pellet"]];
+  const DAYS = [["Cu2ZnSnS4", 24, 1], ["Gd2Ti2O7", 24, 1], ["PtSb", 240, 0], ["Ho3NiGe2", 175, 0], ["IrTe2", 120, 0], ["FeCu2SnS4", 96, 0], ["TiSb2", 96, 0], ["NbFeSb", 72, 0], ["BaTi2Sb2O", 50, 0], ["TiNiSn", 24, 0]];
+  const PROOF = [["Last sealed test: seconds or furnace", 135, 135, "47 burning reactions and 88 furnace recipes, never used before"], ["The same, when the finder says “sure”", 123, 123, "it is sure in 91 % of the cases"],
+    ["All published reactions we collected", 2508, 2513, "most of them were used to set the rule, so this is not a test"], ["Unseen furnace recipes: does it call them possible?", 149, 154, ""], ["“By itself” or “only after preheating”", 45, 52, "an estimate from the simulated pellet"]];
   const FIRST = { sides: [[["3", "Ti"], ["1", "Si"], ["2", "C"]], [["1", "Ti3SiC2"]]], speed: "S", sure: true, own: 2374.9, sets: 1436.5, start: 298.15, dilute: 0, lasts: Infinity, waiting: true };      // shown until the table is here
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let mode = "make", routes = [FIRST], pick = 0, pellet = null, asked = 0, burning = 0, playing = 0, batch = 5, timer = 0, keep = null;
@@ -28,7 +28,7 @@
     w.onerror = () => { if (!heard) { heard = true; inline(); sent.forEach(m => send(m)) } };
     send = m => { sent.push(m); w.postMessage(m) };
   } catch { inline() }
-  const loading = n => { if (routes[0] === FIRST) $("say").textContent = `Loading the table of 38,932 materials: ${(n / 1e6).toFixed(1)} of 2.4 MB` };
+  const loading = n => { if (routes[0] === FIRST) $("say").textContent = `Loading the table of 38,898 materials: ${(n / 1e6).toFixed(1)} of 2.4 MB` };
   const complain = text => { $("say").className = "bad"; $("say").textContent = text };
 
   // ---- question and answer
@@ -57,7 +57,7 @@
     $("equation").innerHTML = equation(r.sides);
     $("class").innerHTML = `<b>${CLASS[r.speed]}</b>${r.waiting ? "" : r.sure ? ", sure" : ", not sure"}${fast ? `. <i>Reaches ${celsius(r.own)} °C</i>` : ""}`;
     $("lab").hidden = !fast || r.violent; $("oven").hidden = fast; $("stop").hidden = !r.violent;
-    if (r.violent) $("stop").textContent = "Violent. This mixture gets so hot so fast that it throws out molten or burning material. No weights and no simulation for it: pick another way to the same product.";
+    if (r.violent) $("stop").textContent = "Violent. This mixture, or two of its powders alone, can go off like a flash and throw out burning material. No weights and no simulation for it: pick another way to the same product.";
     else if (fast) {
       const knob = keep && keep.knobs;
       $("heat").value = knob ? knob[0] : r.start > 299 ? celsius(r.start) + 24 : 25; $("mix").value = knob ? knob[1] : Math.round((r.dilute || 0) * 100); $("size").value = knob ? knob[2] : 12; $("powder").value = knob ? knob[3] : "1";

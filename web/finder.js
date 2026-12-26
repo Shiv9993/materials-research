@@ -5,7 +5,8 @@ const R = 8.314462618, EV = 96485.33, T0 = 298.15, T04 = T0 ** 4;
 const GRID = Float64Array.from({ length: 471 }, (_, i) => 300 + 10 * i), LAST = GRID.length - 1;
 const HOT = 1800, MELTS = 1.1, PREHEAT = 1000, VIOLENT = 2800, RISE = 300, GAS_IN = 100, CLOSE = 5;      // see finder.py
 const SPEED = [6.6, .62, 2.8], WIDTH = 6e-4, ZELDOVICH = 4, SWITCH = .85, LIVES = .7, SPREAD = 300e3, CELL = 5e-5;      // see pellet.py
-const HALOGENS = ["F", "Cl", "Br", "I"], FUELS = new Set("Fe Ti Ni Co Mn Cu Nb Ta W Mo Zr Si Al V Cr Sn".split(" "));
+const HALOGENS = ["F", "Cl", "Br", "I"], ALKALI = new Set("Li Na K Rb Cs".split(" ")), FUELS = new Set("Fe Ti Ni Co Mn Cu Nb Ta W Mo Zr Si Al V Cr Sn".split(" "));
+const FEEDS = new Set(["O", "S", "Se", "Te", "P", "As", "Sb", "Bi", ...HALOGENS]), BASE = new Set(["O", "H", ...ALKALI, "Mg", "Ca", "Sr", "Ba"]);
 const TOXIC = new Set("As Ba Be Cd Hg Pb Tl Se Te Os Ni Co Cr Sb V".split(" "));
 const CHARGE = {};
 for (const [n, v] of Object.entries({
@@ -328,10 +329,14 @@ class Finder {
     const t = this.table = table, rows = d => new Map(Object.entries(d).map(([k, v]) => [+k, v])), f = x => t.find(x), S = s => s.split(" ").map(f);
     this.labels = rows(records.names); this.used = rows(records.used); this.papers = rows(records.fast); this.furnace = rows(records.furnace); this.titles = records.titles;
     for (const [a, b] of [["LiH3O2", "LiOH·H2O"], ["Sr(OH)2", "Sr(OH)2"], ["Ba(OH)2", "Ba(OH)2"]]) this.labels.set(f(a), b);
-    this.comps = new Map(); this.relatives = new Map(); this.close = new Map();
+    this.comps = new Map(); this.relatives = new Map(); this.close = new Map(); this.pairs = new Map();
+    const p = records.pairs;                                        // which everyday powders go off in pairs
+    p.fuels.forEach((a, i) => p.feeds.forEach((b, j) => this.pairs.set(a * 1e6 + b, p.flash[i][j] === "1")));
     const all = t.names.map((_, i) => i), halide = i => t.parts[i].some(([e]) => HALOGENS.includes(t.elements[e]));
     this.wets = all.map(i => (t.simple[i] || halide(i)) && !t.gas[i]);
-    this.feeds = all.map(i => t.parts[i].some(([e]) => e === t.column.O) || halide(i) || t.simple[i] && ["S", "Se", "P"].some(e => t.parts[i][0][0] === t.column[e]));      // what makes a fuel burn violently
+    this.feeds = all.map(i => t.parts[i].some(([e]) => FEEDS.has(t.elements[e])));
+    this.fuels = all.map(i => (t.simple[i] || !t.parts[i].some(([e]) => e === t.column.O) && !halide(i)) && !t.gas[i]);
+    this.acid = t.find("P2O5");
     this.nonmetal = new Set("H B C N O P S As Se Te F Cl Br I".split(" ").map(e => t.column[e]));
     this.salt = HALOGENS.map(e => t.column[e]);
     this.stock = ascending([...this.used].filter(([i, n]) => n >= 4 && !t.simple[i] && problem(this.comp(i), true) === null && (t.gas[i] || t.Tm[i] > 320) && i !== f("CO") && i !== f("CO2") && !this.watery(i)).map(q => q[0]));
@@ -346,7 +351,7 @@ class Finder {
   name(i) { return this.labels.get(i) || this.table.names[i] }
   find(formula, start = false) {
     const [i, relatives] = this.table.add(formula);
-    if (relatives.length) { this.wets[i] = false; this.feeds[i] = ["O", ...HALOGENS].some(e => this.comp(i).has(e)); this.relatives.set(i, relatives) }
+    if (relatives.length) { this.wets[i] = false; this.feeds[i] = [...FEEDS].some(e => this.comp(i).has(e)); this.fuels[i] = !["O", ...HALOGENS].some(e => this.comp(i).has(e)); this.relatives.set(i, relatives) }
     const why = problem(this.comp(i), start);
     if (why) throw new Error(`${formula} is left out: ${why}`);
     return i;
@@ -401,9 +406,37 @@ class Finder {
     by &&= can; quick &&= can;
     return [x, by && lives(T0, x, SWITCH * Math.min(melt, HOT)) ? 0 : quick ? 1 : 2, sure];
   }
+  /** Would a mixture throw out burning material, as a whole or because two of its powders go off by themselves? */
   violent({ rows, amount }, own) {
-    const t = this.table, left = rows.filter((_, k) => amount[k] < 0);
-    return own >= VIOLENT && left.some(i => t.simple[i] && !t.gas[i]) && left.some(i => this.feeds[i]);
+    const t = this.table, left = rows.filter((_, k) => amount[k] < 0), element = left.some(i => t.simple[i] && !t.gas[i]), gas = left.some(i => t.gas[i]);
+    return own >= VIOLENT && (element || !gas) && left.some(i => this.feeds[i]) || this.pair(left).length > 0;
+  }
+  /** The first two powders that can go off by themselves, or an empty list. */
+  pair(left) {
+    const powder = left.filter(i => !this.table.gas[i]);
+    for (const i of powder) for (const j of powder) if (i !== j && this.flash(i, j)) return [i, j];
+    return [];
+  }
+  /** Can the powder a go off with the powder b by themselves, perhaps while they are ground together? See finder.py. */
+  flash(a, b) {
+    const t = this.table, key = a * 1e6 + b;
+    if (a === this.acid) return this.comp(b).has("O") && subset(this.comp(b).keys(), BASE);
+    if (!this.fuels[a] || !this.feeds[b]) return false;
+    if (!this.pairs.has(key)) {
+      const easy = b === t.find("I") || t.stable(new Map(t.parts[b]), 1000, .2, [b]).has(t.find("O2"));
+      this.pairs.set(key, t.simple[a] && ALKALI.has([...this.comp(a).keys()][0]) || this.hottest(a, b) >= (easy ? HOT : VIOLENT));
+    }
+    return this.pairs.get(key);
+  }
+  /** Own temperature of two materials in the ratio that gets hottest. What is left over only has to be warmed up. */
+  hottest(a, b) {
+    const t = this.table;
+    let best = 0;
+    for (let k = 1; k < 10; k++) {                                  // tenths of the atoms that come from a
+      const n = [k / 10 / t.atoms[a], (1 - k / 10) / t.atoms[b]], end = t.stable(t.mix([a, b], n), T0, 1, [a, b]);
+      best = Math.max(best, new Reaction(t, [a, b], [...end.keys()], n, [...end.values()]).ownTemperature());
+    }
+    return best;
   }
   furnaceAt(right) {
     const t = this.table;
@@ -514,8 +547,8 @@ class Finder {
     if (t.gas[x] || t.Tm[x] < 320) throw new Error(`${formula} is not a solid; the finder is made for solid materials`);
     let found = this.balanced(this.sets(x));
     if (!found.length) return [[], 0];
-    found = [...found, ...this.blend(found)];
-    const usual = i => t.simple[i] || t.gas[i] ? 3 : Math.log10(1 + (this.used.get(i) || 0)), simple = i => t.simple[i] && !t.gas[i];
+    const usual = i => t.simple[i] || t.gas[i] ? 3 : Math.log10(1 + (this.used.get(i) || 0)), simple = i => t.simple[i] && !t.gas[i], o2 = t.find("O2");
+    found = [...found, ...this.blend(found)].filter(c => !(c.rows.some((i, k) => c.amount[k] < 0 && simple(i)) && c.rows.some((i, k) => c.amount[k] > 0 && i === o2)));      // no oxygen gets away from a hot metal
     for (const c of found) {
       const [own, speed, sure] = this.judge(c), left = c.rows.filter((_, k) => c.amount[k] < 0), by = c.rows.filter((i, k) => c.amount[k] > 0 && i !== x);
       Object.assign(c, { speed, left, by, hot: this.violent(c, own) });
@@ -554,8 +587,9 @@ class Finder {
         const q = left(d), more = [...q].filter(i => !s.has(i));
         if (more.length !== 1 || !this.comp(more[0]).has(e) || ![...s].every(i => i === metal[0] || i === o2 || q.has(i))) continue;
         const both = ascending(new Set([...c.rows, ...d.rows])), of = m => both.map(i => sum(m.amount.filter((_, k) => m.rows[k] === i))), [v1, v0] = [of(c), of(d)];
-        for (let f = 1; f < 10; f++) {
-          const v = both.map((_, k) => f / 10 * v1[k] + (1 - f / 10) * v0[k]), mix = { rows: both, amount: v.map(x => Math.abs(x) < 1e-9 ? 0 : x) }, [, speed, sure] = this.judge(mix);
+        const o = both.indexOf(o2), least = v0[o] > 0 ? v0[o] / (v0[o] - v1[o]) : 0;     // enough metal to leave no oxygen over
+        for (let n = 0; n < 9; n++) {
+          const f = least + (1 - least) * (n + (least === 0)) / 10, v = both.map((_, k) => f * v1[k] + (1 - f) * v0[k]), mix = { rows: both, amount: v.map(x => Math.abs(x) < 1e-9 ? 0 : x) }, [, speed, sure] = this.judge(mix);
           if (speed === 0 && sure) { out.push(mix); break }
         }
         break;
@@ -644,9 +678,13 @@ class Finder {
     const t = this.table, x = r.reaction, E = i => new Set(this.comp(i).keys()), left = x.left.map(E), right = x.right.map(E), notes = [], list = s => [...s].sort().join(", ");
     const burning = "Li Na K Rb Cs Ca Sr Ba Mg Al Ti Zr Hf P".split(" "), free = x.left.filter(i => t.simple[i] && !t.gas[i]).flatMap(i => [...E(i)]).filter(e => burning.includes(e));
     const gases = x.left.filter(i => t.gas[i]).map(i => this.name(i)).filter(g => ["O2", "H2", "N2", "NH3"].includes(g)), all = x.left.filter(i => t.gas[i]).map(i => this.name(i));
-    if (r.violent) notes.push("VIOLENT: throws out molten or burning material. Do not mix these powders; take another route");
+    if (r.violent) {
+      const pair = this.pair(x.left).map(i => this.name(i));
+      notes.push(`VIOLENT: ${pair.length ? `${pair.join(" and ")} alone can go off like a flash` : "throws out molten or burning material"}. Do not mix these powders; take another route`);
+    }
     else if (r.speed !== "F") notes.push(`glows at up to ${Math.round(r.own - 273)} °C within seconds: gram amounts, behind a shield, away from anything that burns; ${this.papers.has(x.right[0]) ? "follow the paper" : "no paper on it here, so only for people trained in this"}`);
     if (r.speed !== "F" && !r.violent && x.left.some(i => this.feeds[i]) && x.left.some(i => t.simple[i] && !t.gas[i])) notes.push("weigh exactly: with other amounts the same powders can get much hotter");
+    if (r.speed === "F" && !r.violent && r.own > 1500) notes.push(`once it starts it can heat itself to ${Math.round(r.own - 273)} °C: gram amounts, warm it up slowly`);
     const hot = r.speed === "F" ? this.furnaceAt(x.right)[0] + 273.15 : r.own, vapour = x.left.filter(i => !t.gas[i] && t.Tb[i] < hot).map(i => this.name(i));
     if (vapour.length) notes.push(`${list(vapour)}: turns to vapour at this heat and can burst a closed tube`);
     if (free.length) notes.push(`fine ${list(free)} powder catches fire in air; never use water on it`);

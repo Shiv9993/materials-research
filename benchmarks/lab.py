@@ -3,7 +3,7 @@
     python benchmarks/lab.py route      # 115 arrays of 7x5 films with three contacts each: our path, the paper's planner, the optimum
     python benchmarks/lab.py contacts   # validity of our contact poses, also when the film outline is detected imperfectly
 
-The authors' images and network weights could not be downloaded, so film arrays are synthetic, in the paper's layout. The scatter of
+Film arrays are synthetic here, in the paper's layout; mit_films.py runs both methods on the authors' real films. The scatter of
 contacts is set so that the paper's two planners reproduce their published median path lengths (381.7 mm noisy, about 402 mm plain).
 """
 import argparse

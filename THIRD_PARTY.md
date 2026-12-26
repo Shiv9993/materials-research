@@ -5,6 +5,20 @@
 | `data/synthesis/recipes.npz`, `data/synthesis/structures.npz` | [eltonpan/zeosyn_gen](https://github.com/eltonpan/zeosyn_gen) (DiffSyn; ZeoSyn recipes, structure descriptors, train/validation/test split), reformatted by `scripts/build_synthesis_data.py` | MIT |
 | `data/experiments/*.csv` | [PV-Lab/Benchmarking](https://github.com/PV-Lab/Benchmarking) (Liang et al. 2021; five experimental materials data sets), copied unchanged | MIT |
 | `data/experiments/mit_gp_crossed_barrel.npz` | same repository, `TopCount_collection_GP_Matern52_LCB2.npy`: the authors' own saved run of their Gaussian process, stored as integers | MIT |
+| `models/reactions.npz` and its text copies `web/materials.csv`, `web/recipes.json` | put together from the sources in the next table | see there |
+| `data/reactions/*` | reactions, temperatures and links to the papers, collected by hand and by program from the abstracts and recipes below | facts with their sources |
+
+Sources of the reaction table:
+
+| What | Source | Licence |
+|---|---|---|
+| Which materials exist, computed energies, volumes and stiffness | [Materials Project](https://materialsproject.org), release 2026-09-28 for energies (Jain et al., APL Materials 2013); energies were corrected by a model of this project | CC BY 4.0 |
+| Measured formation energies | Wang, Kingsbury et al., [Sci. Rep. 2021](https://doi.org/10.1038/s41598-021-94550-5); Kim et al., [Sci. Data 2017](https://doi.org/10.1038/sdata.2017.162) | open data of the papers |
+| Measured heats, entropies, melting and boiling points | tables in the Python package [chemicals](https://github.com/CalebBell/chemicals) | MIT |
+| Heat capacities of solids, melts and gases | NASA Glenn coefficients, as shipped with [Cantera](https://cantera.org) | public domain / BSD |
+| Furnace recipes (temperature, time, starting materials, DOI) | Kononova et al., [Sci. Data 2019](https://doi.org/10.1038/s41597-019-0224-1), [version of 2020-07-13](https://github.com/CederGroupHub/text-mined-synthesis_public) | open data set, facts with DOI |
+| Titles and links of papers on burning reactions | [OpenAlex](https://openalex.org) | CC0 |
+| Recipes of the second sealed test, some titles | [Open Materials Guide](https://huggingface.co/datasets/iknow-lab/open-materials-guide-2024) | CC BY 4.0 |
 
 ## MIT licence
 

@@ -103,6 +103,29 @@ def test_dangerous_materials_are_left_out(finder):
         assert not {finder.name(i) for i in r.reaction.left} & {"BaO2", "Ba(NO3)2", "Ba"}
 
 
+def test_powders_that_go_off_by_themselves(finder):
+    t = finder.table
+    flash = lambda pair: finder.flash(*[t.find(x) for x in pair.split()])
+    assert all(flash(p) for p in ("Mg S", "Zn S", "Al Fe2O3", "Al CuO", "Ca SiO2", "Li PbO2", "Na FeCl3", "K TiO2", "S PbO2", "P MnO2", "Sr CuS", "Ca Te", "Al I",
+                                      "Mg2Si CuO", "P2O5 CaO", "P2O5 NaOH"))
+    assert not any(flash(p) for p in ("Al TiO2", "Mg SiO2", "Ti B2O3", "Mg B2O3", "Ti C", "Fe WO3", "C MnO2", "Mg MgO", "P2O5 CaCO3", "Bi Te", "Mg3N2 FeCl3"))
+    r = finder.equation("Zn + S + Cu2SnS3 -> Cu2ZnSnS4")            # the whole mixture stays far cooler than its two hottest powders
+    assert r.own < 2000 and r.violent and "Zn and S alone can go off" in finder.describe(r, simulate=False)["care"][0]
+    for name in ("Li2TiO3", "NaCrO2", "KNbO3", "Cu2ZnSnS4", "MgSiN2", "CaS"):
+        for r in finder.make(name, 20)[0]:
+            powders = [i for i in r.reaction.left if not t.gas[i]]
+            assert not r.violent and not any(finder.flash(a, b) for a in powders for b in powders)
+
+
+def test_energies_are_sound(finder):
+    """Materials that a wrong formula or a coarse calculation once made fall apart on paper."""
+    t = finder.table
+    for name in ("Nb2O5", "NbO2", "FeWO4", "CuWO4", "Fe2SiO4", "IrS2", "Bi2Te3", "ReSi2", "FeGe", "BaTiO3", "LiCoO2"):
+        i = t.find(name)
+        assert list(t.stable(t.comp[i])) == [i], name
+    assert not {"FeWO", "CuWO", "RhO", "IrS"} & set(t.names)
+
+
 def test_furnace_records_count_only_the_main_heating_step(finder):
     hours = {name: finder.furnace[finder.table.find(name)][2] for name in ("Nb2AlC", "Ti3SiC2", "BaTiO3", "LiMn2O4")}
     assert hours == {"Nb2AlC": 1, "Ti3SiC2": 3, "BaTiO3": 4, "LiMn2O4": 20}       # not the day of ball milling before it
