@@ -1,0 +1,78 @@
+{
+ "ours": {
+  "all films": {
+   "films": 10000,
+   "contacts": 30000,
+   "valid contacts": 30000,
+   "valid contacts %": 100.0,
+   "films with three valid contacts": 10000,
+   "films with three valid contacts %": 100.0,
+   "smallest distance to the edge mm": 0.107,
+   "median distance to the edge mm": 0.526,
+   "median difference between the yaws, degrees": 44.0,
+   "milliseconds per film": 7.7
+  },
+  "the films the network was tested on": {
+   "films": 1000,
+   "contacts": 3000,
+   "valid contacts": 3000,
+   "valid contacts %": 100.0,
+   "films with three valid contacts": 1000,
+   "films with three valid contacts %": 100.0,
+   "smallest distance to the edge mm": 0.107,
+   "median distance to the edge mm": 0.526,
+   "median difference between the yaws, degrees": 44.0,
+   "milliseconds per film": 7.7
+  }
+ },
+ "network": {
+  "as in their example": {
+   "films": 1000,
+   "contacts": 3000,
+   "valid contacts %": 77.87,
+   "interval_95": [
+    76.13,
+    79.57
+   ],
+   "films with three valid contacts %": 53.3,
+   "share of the probe off the film, worst contact %": 100.0,
+   "milliseconds per film": 49.4
+  },
+  "their example without random choice": {
+   "films": 1000,
+   "contacts": 3000,
+   "valid contacts %": 91.97,
+   "interval_95": [
+    90.7,
+    93.2
+   ],
+   "films with three valid contacts %": 83.8,
+   "share of the probe off the film, worst contact %": 100.0,
+   "milliseconds per film": 49.9
+  },
+  "grey values as in training, stored averages": {
+   "films": 1000,
+   "contacts": 3000,
+   "valid contacts %": 74.93,
+   "interval_95": [
+    73.27,
+    76.6
+   ],
+   "films with three valid contacts %": 47.1,
+   "share of the probe off the film, worst contact %": 73.5,
+   "milliseconds per film": 41.1
+  },
+  "outline, stored averages": {
+   "films": 1000,
+   "contacts": 3000,
+   "valid contacts %": 41.43,
+   "interval_95": [
+    39.2,
+    43.7
+   ],
+   "films with three valid contacts %": 20.5,
+   "share of the probe off the film, worst contact %": 100.0,
+   "milliseconds per film": 41.5
+  }
+ }
+}
