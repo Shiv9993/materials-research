@@ -12,6 +12,7 @@ estimate.
 """
 import itertools
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -98,7 +99,7 @@ class Finder:
         r = {k: {int(i): v for i, v in d.items()} for k, d in t.records.items()}
         self.names, self.used, self.papers, self.furnace = r["names"], r["used"], r["fast"], r["furnace"]
         self.names.update({t.find(a): b for a, b in (("LiH3O2", "LiOH·H2O"), ("Sr(OH)2", "Sr(OH)2"), ("Ba(OH)2", "Ba(OH)2"))})
-        self.comps, self.relatives = {}, {}
+        self.comps, self.relatives, self.close = {}, {}, {}
         col = t.column
         halide = (t.comp[:, [col[e] for e in HALOGENS]] > 0).any(1)
         self.wets = (t.simple | halide) & ~t.gas
@@ -302,12 +303,13 @@ class Finder:
         return oxygen & metal & (own >= VIOLENT)
 
     def furnace_at(self, reaction):
-        """Usual furnace temperature (°C) and time (h): published for the product, else two thirds of the lowest melting point."""
+        """Usual furnace temperature (°C) and time (h): published for the product, else a guess from its melting point that is
+        typically 150 °C off (straight line through 1,787 published recipes)."""
         for i in reaction.right:
             if i in self.furnace and self.furnace[i][1]:
                 return float(self.furnace[i][1]), float(self.furnace[i][2] or 12)
-        tm = min((self.table.num["Tm"][i] for i in reaction.left + reaction.right if not self.table.gas[i]), default=1800.)
-        return float(np.clip(.67 * (tm if np.isfinite(tm) else 1800.), 600, 1700) - 273.15), 12.
+        tm = max((self.table.num["Tm"][i] for i in reaction.right if not self.table.gas[i]), default=1800.)
+        return float(np.clip(476 + .556 * (tm if np.isfinite(tm) else 1800.), 600, 1900) - 273.15), 12.
 
     # ---- balancing many reactions at once --------------------------------------------------------------------------------
     def balanced(self, sets):
@@ -497,8 +499,11 @@ class Finder:
                 c = t.comp[list(group)] / t.atoms[list(group), None]
                 parts = [p for p in itertools.product(range(1, steps + 1), repeat=n) if sum(p) == steps] if n > 1 else [(1,)]
                 outcome = {frozenset(t.stable(np.array(p) @ c, hot, .01, trust=group)) - set(group) for p in parts for hot in (T0, 1300.)}
-                often = sorted(set().union(*outcome) | {g for g in gases if g in inside})[:12]
-                known = [i for i in inside if (t.measured[i] or i in self.papers or i in self.furnace or i in often) and i not in group and self.product(i)]
+                count = Counter(i for o in outcome for i in o)
+                often = [i for i, _ in count.most_common(12)]
+                often += [g for g in gases if g in inside and g not in often]
+                known = [i for i in inside if i not in group and self.product(i)
+                         and (t.measured[i] or i in self.papers or i in self.furnace or i in count or self.near(i))]
                 extra = [()] + [(b,) for b in often] + list(itertools.combinations(often, 2))
                 for x in known:
                     for by in extra + [tuple(sorted(o - {x})) for o in outcome if x in o and len(o) > 3]:
@@ -521,6 +526,15 @@ class Finder:
         fame = lambda i: 0 if i in self.papers else 1 if i in self.furnace or t.simple[i] else 2
         routes.sort(key=lambda r: ("SPF".index(r.speed), r.violent, r.lasts < r.own, not r.sure, r.gap > CLOSE, fame(r.reaction.right[0]), -len(r.reaction.left), len(r.reaction.right), r.gap))
         return routes[:top]
+
+    def near(self, i):
+        """Is a compound at most CLOSE above the most stable mixture of its elements?"""
+        if i not in self.close:
+            t = self.table
+            best = t.stable(t.comp[i], T0, trust=[i])
+            rows, n = [i, *best], np.array([-1., *best.values()])
+            self.close[i] = i in best or -(n @ t.gibbs(rows, T0)) / t.atoms[i] < CLOSE * 1e3
+        return self.close[i]
 
     def product(self, i):
         """Is this material worth making: solid, allowed, not one of the by-products?"""
